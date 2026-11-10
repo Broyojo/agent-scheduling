@@ -1,0 +1,34 @@
+# Single A100 server: vLLM pinned to cores 0-3; agent tools run as pinned processes.
+name: agentsched-a100-enginecpu
+resources:
+  infra: kubernetes/a100
+  accelerators: A100-80GB:1
+  cpus: 40+
+  memory: 128+
+  image_id: docker:vllm/vllm-openai:v0.29.0
+workdir: .
+envs:
+  MODEL: Qwen/Qwen3.5-4B
+  OUT: results/a100
+  VLLM_CPUS: 0-3
+  COLOC_CPUS: 0-3
+  DISJ_CPUS: 4-123
+  RATIO_SETS: 4-11;4-19;4-35;4-67
+  COLOC_SWEEP: 0-15
+  NS: "64"
+  N_PER_CORE: "2"
+  DURATION: "480"
+  WARMUP: "120"
+  SKIP_E1: "1"
+  RATIO_NICE: "10"
+setup: |
+  pip install -q httpx psutil pytest hypothesis
+run: |
+  cd ~/sky_workdir && export PYTHONPATH=$PWD
+  S="--server http://127.0.0.1:8000 --backend vllm --model $MODEL --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120"
+  for V in 0-3 76-91; do
+    taskset -c $V vllm serve $MODEL --port 8000 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384 > logs/vllm_engine_$V.log 2>&1 &
+    for i in $(seq 1 180); do curl -sf localhost:8000/health && break; sleep 5; done
+    AGENTSCHED_NICE=10 taskset -c 72-75 python3 -m agentsched.run run $S --n 128 --policy naive --tool-cpus 4-67 --out $OUT/engine_cpu/vllm_$V
+    pkill -f "[v]llm serve"; sleep 20
+  done

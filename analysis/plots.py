@@ -271,12 +271,10 @@ def main():
     ratio(f"{res}/a100/sweep_ratio/summary.json", out, "a100_ratio", "A100: how many sandbox cores does a GPU need?")
     policy_bars(
         [
-            ("M4, memory-heavy tools\n8 agents", [f"{res}/m4/sweep_membw_long_s1/summary.json", f"{res}/m4/sweep_membw_long_s2/summary.json"], {"n_agents": 8}),
-            ("4090, 1 sandbox core\n24 agents", [f"{res}/pc4090/sweep_ratio/summary.json"], {"tool_cpus": "1,9"}),
-            ("4090, tools share\nvLLM's core", [f"{res}/pc4090/sweep_coloc/summary.json"], {}),
-            ("A100, 8 sandbox cores\n16 agents", [f"{res}/a100/sweep_ratio/summary.json"], {"tool_cpus": "4-11"}),
-            ("A100, 8 sandbox cores\n64 agents (8 per core)", [f"{res}/a100/sweep_oversub_steady/summary.json"], {"tool_cpus": "4-11"}),
+            ("A100, 64 sandbox cores\n128 agents", [f"{res}/a100/sweep_ratio/summary.json"], {"tool_cpus": "4-67"}),
             ("A100, tools share\nvLLM's cores", [f"{res}/a100/sweep_coloc/summary.json"], {}),
+            ("4090, 1 sandbox core\n24 agents", [f"{res}/pc4090/sweep_ratio/summary.json"], {"tool_cpus": "1,9"}),
+            ("M4, memory-heavy tools\n8 agents", [f"{res}/m4/sweep_membw_long_s1/summary.json", f"{res}/m4/sweep_membw_long_s2/summary.json"], {"n_agents": 8}),
         ],
         out,
     )

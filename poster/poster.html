@@ -212,18 +212,19 @@
     <div class="card">
       <table>
         <tr><th>platform</th><th>do this</th></tr>
-        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>budget bandwidth: each memory-heavy tool costs ~27% decode; gating makes tools 30% faster</td></tr>
-        <tr><td><b>Workstation</b><br><span class="note">few cores</span></td><td>pin the engine to its own core; the CPU, not the GPU, sets throughput</td></tr>
-        <tr><td><b>GPU server</b><br><span class="note">16&ndash;32 cores/GPU</span></td><td>a coding agent needs ~125 &rarr; move sandboxes off-box (why DeepSeek built DSec)</td></tr>
-        <tr><td><b>Any</b></td><td>size by the rule above; never a fixed cap (up to 4.9&times; loss)</td></tr>
+        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>bandwidth is shared: each memory-heavy tool costs ~27% decode</td></tr>
+        <tr><td><b>Workstation</b><br><span class="note">few cores</span></td><td>CPU-bound: pin the engine to its own core</td></tr>
+        <tr><td><b>GPU server</b><br><span class="note">16&ndash;32 cores/GPU</span></td><td>needs ~125 sandbox cores/GPU &rarr; sandboxes off-box; engine needs &ge;16 cores (2&times;)</td></tr>
+        <tr><td><b>Any</b></td><td>size by the rule; never a fixed cap (up to 4.9&times; loss)</td></tr>
       </table>
     </div>
     
-    <div class="card">
-      <h3>Next</h3>
-      <ul><li>Real SWE-bench traces</li><li>Networked sandbox pool</li><li>Multi-GPU, bigger models</li></ul>
-    </div>
     
+    
+    <div class="card stat">
+      <div class="big">4.9&times;</div>
+      <p>throughput lost by a fixed cap of 10 sandboxes (A100, 64 cores)</p>
+    </div>
   </section>
 </main>
 <footer>

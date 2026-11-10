@@ -7,7 +7,7 @@ _Written overnight, Nov 9–10, 2026, for review in the morning. Each finding is
    - On unified memory (Apple M4) the route is DRAM bandwidth. One memory-heavy tool cuts decode speed by 27%; CPU-bound tools cost under 5%.
    - On discrete GPU servers the route is the inference engine's CPU cores. Tools that oversubscribe vLLM's cores cut decode by up to 81%.
    - Tools on separate cores leave decode untouched.
-2. **An "agent roofline" sizes the sandbox pool (solid at low core counts).** Throughput ≤ min(GPU capacity, cores / CPU-seconds per tool call), so **sandbox cores per GPU ≈ GPU steps/s × CPU-s per tool call** (Little's law).
+2. **An "agent roofline" sizes the sandbox pool (solid at low core counts). A third ceiling, the inference engine's own CPU, appears at high throughput: 4 → 16 engine cores gave 2× agent throughput on the A100.** Throughput ≤ min(GPU capacity, cores / CPU-seconds per tool call), so **sandbox cores per GPU ≈ GPU steps/s × CPU-s per tool call** (Little's law).
    - Measured requirements: **M4 ≈ 0.6, RTX 4090 ≈ 73, A5000 ≈ 66, A100 ≈ 125** cores per GPU for our coding-agent tool mix.
    - Measured 4090 and A100 throughput lands on the predicted CPU-bound line within about 15–20%.
    - A typical GPU server has 16–32 cores per GPU, so coding agents run CPU-bound on GPU servers. That explains why DeepSeek built a separate sandbox cluster (DSec).
@@ -70,7 +70,8 @@ GPU capacity X_max comes from a decode batch scan (aggregate tok/s at batch 1–
 - **4090** (physical cores; vLLM has its own core; 24 agents; 10-minute runs). Predicted CPU-bound throughput is C/W: 10, 20, 40 and 70 steps/min at 1, 2, 4 and 7 cores. Measured (naive) 9.3, 23.3, 47.7, 69.5, within 20%; the excess at 2–4 cores comes from hyperthreads.
 - **A100** (2 agents per core; 8-minute runs). Predicted 61, 122, 244, 488 steps/min at 8, 16, 32, 64 cores. Measured (naive) 68.7, 122.8, 193.2, 334.8. It holds at 8–16 cores and falls short by 20–30% at 32–64 cores.
   - With 4 agents per core it is still short: 177.7 and 308.7.
-  - **Open question:** above about 3–5 steps/s something else saturates while the GPU is under 35% of capacity. The likely candidates are vLLM's API server pinned to 4 cores (parsing multi-thousand-token prompt arrays), or our single-process Python harness. Not separated yet.
+  - **A third ceiling: the inference engine's own CPU (solid).** In a back-to-back A100 test (64 sandbox cores, 128 agents, harness pinned to 4 other cores), giving vLLM **16 cores instead of 4 doubled throughput: 155 → 315 steps/min**, and decode per stream rose from 38.7 to 51.9 tok/s. At high agent throughput, the engine's API server, scheduler and request parsing are CPU-bound.
+  - The client side needs CPU too. An earlier run with the harness unpinned reached 335 steps/min with vLLM on 4 cores. Only the controlled pair above is claimed.
 - **M4:** the coding sweep is GPU-bound at every agent count (GPU busy 0.99–1.00, CPU 12–36%), as predicted for a 0.6-core requirement. The best throughput (15.5–16 steps/min) is about at X_max (13.9 steps/min).
 
 ## 3. Scheduling policies
@@ -93,7 +94,10 @@ Steps/min. Figure: `poster/fig/policy_bars.png`.
 - **The static cap's loss grows with cores:** 1.0× at 8 cores, 1.4× at 16, 2.4× at 32 and **4.9× at 64**. With a mix of short and long tools, the cap of 10 also starves the GPU (GPU busy 0.44–0.67).
 - **Joint** is within ±12% of naive when nothing is shared and there's no heavy oversubscription. It is +13% when tools share the engine's cores on the A100, but not on the 4090 (−9% vs the cap).
 - **M4 gating (negative):** memory-heavy tools take 2.5 s under joint vs 3.1–3.9 s under naive (20–35% faster), but throughput is unchanged (−1 to −2%). The simulator predicted the same neutral outcome. A third replicate (seed 2) is running.
-- **Heavy oversubscription** (128 agents on 8 cores, 5-minute windows): naive completes almost no expensive tools (work-weighted throughput about 0), while joint reaches about 80% of CPU capacity. But those runs were not in steady state, so they are excluded from the figures. A steady-state version (64 agents on 8 cores, 15-minute runs) is running.
+- **Oversubscription is harmless in steady state (correction).** A100, 8 sandbox cores, 64 agents, 15-minute runs with a 5-minute warmup: naive gets 55.6 steps/min and joint 56.1, against a CPU limit of 61.
+  - Linux's scheduler handles 8× oversubscription of CPU-bound tools without losing throughput.
+  - The large gap seen in the earlier 5-minute runs with 128 agents was a startup transient: naive completed almost no expensive tools early on, while joint (shortest-first) did.
+  - That transient might matter when a whole batch of agents starts at once (synchronous RL rollouts), but batch completion time hasn't been measured, so the poster makes no claim about it.
 
 ## 4. Simulator
 `agentsched/sim.py` is a discrete-event model: processor-sharing GPU with A(b) fitted to measurements, processor-sharing CPU, and a coupling term per deployment. It is calibrated from the measurements above.
@@ -102,7 +106,7 @@ Steps/min. Figure: `poster/fig/policy_bars.png`.
 
 ## Limitations and next steps
 - Agents are synthetic: real tool processes and real inference, but synthetic token content and a fixed tool mix. **Next:** replay real SWE-bench or TraceLab traces.
-- A third ceiling appears above about 3–5 steps/s (the engine API server or the harness) and needs isolating.
+- The engine-CPU ceiling was shown with one controlled pair of runs. It needs a sweep over engine cores, and a check of how much comes from the client side (HTTP/JSON with long token arrays).
 - The A100 and A5000 hosts are shared lab machines, so other users add CPU noise. Sweeps there ran at low priority, and A5000 sweep data was discarded (see below).
 - Prefill interference is based on few repetitions.
 
