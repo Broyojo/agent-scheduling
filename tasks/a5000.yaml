@@ -10,6 +10,14 @@ workdir: .
 envs:
   MODEL: Qwen/Qwen3.5-4B
   OUT: results/a5000
+  VLLM_CPUS: 0-3
+  COLOC_CPUS: 0-3
+  DISJ_CPUS: 4-123
+  RATIO_SETS: 4-11;4-19;4-35;4-67;4-123
+  COLOC_SWEEP: 0-15
+  NS: "128"
+  DURATION: "300"
+  WARMUP: "60"
 setup: |
   pip install -q httpx psutil pytest hypothesis
 run: |

@@ -62,6 +62,7 @@ class SimResult:
     cpu_busy_cores: float
     step_latency: float
     gpu_util: float = 0.0  # achieved token rate / max token rate (batch-aware)
+    active_agents: float = 0.0  # agents holding a live sandbox/KV at once
     extra: dict = field(default_factory=dict)
 
 
@@ -92,7 +93,7 @@ def simulate(
     admitted = n_agents if policy != "joint" else 2
     waiting: list[int] = []  # agents waiting for admission
     active = 0
-    stats = dict(steps=0, busy=0.0, batch=0.0, cores=0.0, lat=0.0, util=0.0)
+    stats = dict(steps=0, busy=0.0, batch=0.0, cores=0.0, lat=0.0, util=0.0, active=0.0)
     step_start: dict[int, float] = {}
     last_ctrl = 0.0
     window = dict(busy=0.0, wait=0.0, nwait=0, t0=0.0, qsum=0.0, qn=0)
@@ -169,6 +170,7 @@ def simulate(
             stats["busy"] += dt if gpu else 0.0
             stats["batch"] += dt * len(gpu)
             stats["util"] += dt * per_gpu * len(gpu) / amax
+            stats["active"] += dt * active
             stats["cores"] += dt * min(len(cpu_run), cores)
         window["busy"] += dt if gpu else 0.0
         window["qsum"] += dt * len(cpu_q)
@@ -219,6 +221,7 @@ def simulate(
         cpu_busy_cores=stats["cores"] / span,
         step_latency=stats["lat"] / n,
         gpu_util=stats["util"] / span,
+        active_agents=stats["active"] / span,
     )
 
 

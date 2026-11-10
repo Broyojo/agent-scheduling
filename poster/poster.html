@@ -29,7 +29,7 @@
   header .who b { font-size: 40pt; }
   main {
     height: calc(24in - 3.6in - 0.8in); padding: 0.45in 0.8in 0;
-    display: grid; grid-template-columns: 1fr 1.08fr 1.4fr 0.95fr; gap: 0.5in;
+    display: grid; grid-template-columns: 0.95fr 1fr 1.65fr 0.9fr; gap: 0.5in;
   }
   section { display: flex; flex-direction: column; gap: 0.32in; min-height: 0; }
   h2 {
@@ -61,6 +61,7 @@
     font-size: 36pt; font-weight: 700; line-height: 1.25;
   }
   .thesis em { color: #f2c75c; font-style: normal; }
+  .formula { font-size: 32pt; font-weight: 700; text-align: center; margin: 0.12in 0 0.18in; }
   footer {
     position: absolute; bottom: 0; left: 0; right: 0; height: 0.8in; padding: 0 0.8in;
     display: flex; align-items: center; justify-content: space-between; font-size: 20pt; color: var(--muted);
@@ -171,18 +172,19 @@
   <!-- ============ 3. RESULTS ============ -->
   <section>
     <h2>Results</h2>
-    <p class="note">N agents, each step = LLM call + real tool (grep, compile, numpy tests) in its own sandbox. Qwen3.5-4B: llama.cpp on Apple M4, vLLM on A100.</p>
+    <p class="note">N agents; each step = LLM call + real tool (grep, compile, numpy tests) in its own sandbox. Qwen3.5-4B on Apple M4 (llama.cpp), RTX 4090, A5000 and A100 (vLLM).</p>
     <div class="card">
-      <h3>On unified memory, bandwidth, not cores, is the bottleneck</h3>
-      <img src="fig/interference.png" alt="Interference between tools and GPU decode" onerror="this.outerHTML='&lt;div class=tbd style=height:4.6in&gt;Figure: interference (M4 vs A100)&lt;br&gt;M4: 1 memory-heavy tool → decode −21%, tool 1.9× slower&lt;/div&gt;'">
+      <h3>1. Tools slow the GPU: via bandwidth on a Mac, via stolen cores on a server</h3>
+      <img src="fig/interference.png" alt="GPU decode speed and tool runtime vs concurrent tools, per platform">
     </div>
     <div class="card">
-      <h3>Joint scheduling vs. today's practice</h3>
-      <img src="fig/m4_coding.png" alt="M4 policy sweep" onerror="this.outerHTML='&lt;div class=tbd style=height:3.3in&gt;Figure: throughput vs. agents, per policy (M4, A100)&lt;/div&gt;'">
+      <h3>2. Cores a GPU needs differ by 100&times; across platforms</h3>
+      <div class="formula">sandbox cores per GPU &asymp; <span style="color:#2a78d6">GPU steps/s</span> &times; <span style="color:#eb6834">CPU-seconds per tool call</span></div>
+      <img src="fig/provisioning.png" alt="Sandbox cores needed per GPU by platform (Little's law)">
     </div>
     <div class="card">
-      <h3>How many sandbox cores does a GPU need?</h3>
-      <img src="fig/a100_ratio.png" alt="CPU:GPU ratio sweep" onerror="this.outerHTML='&lt;div class=tbd style=height:3.3in&gt;Figure: throughput vs. sandbox cores per GPU (A100)&lt;/div&gt;'">
+      <h3>3. Hand-set caps waste the CPU; joint scheduling tracks the bottleneck</h3>
+      <img src="fig/sim_ratio.png" alt="Throughput vs sandbox cores per GPU, simulated and measured">
     </div>
   </section>
 
@@ -192,18 +194,17 @@
     <div class="card">
       <table>
         <tr><th>platform</th><th>bottleneck</th><th>do this</th></tr>
-        <tr><td><b>Laptop</b></td><td>memory bandwidth</td><td>hold memory-heavy tools during decode</td></tr>
-        <tr><td><b>GPU server</b></td><td>TBD</td><td>TBD</td></tr>
-        <tr><td><b>Disagg.</b></td><td>GPU</td><td>overcommit sandboxes; run GPU-unblocking tools first</td></tr>
+        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>memory bandwidth</td><td>hold memory-heavy tools while decoding</td></tr>
+        <tr><td><b>Workstation / server</b><br><span class="note">co-located</span></td><td>engine starved of CPU</td><td>pin the inference engine to its own cores</td></tr>
+        <tr><td><b>Disaggregated</b></td><td>sandbox cores</td><td>provision by Little's law; overcommit; no fixed caps</td></tr>
       </table>
     </div>
     <div class="card">
       <h3>Contributions</h3>
       <ul>
-        <li>One model of CPU↔GPU coupling for laptop, server &amp; disaggregated agents</li>
-        <li>Interference measured on unified vs. discrete memory</li>
-        <li>Joint CPU+GPU scheduler vs. KV-only practice</li>
-        <li>Sandbox cores needed per GPU</li>
+        <li>CPU&harr;GPU interference measured on 4 platforms</li>
+        <li>Little's-law rule for sandbox cores per GPU, validated by simulation + hardware</li>
+        <li>Joint CPU+GPU scheduler vs. KV-only and fixed-cap practice</li>
       </ul>
     </div>
     <div class="card">

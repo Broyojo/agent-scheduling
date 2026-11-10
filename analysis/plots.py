@@ -20,7 +20,7 @@ INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 plt.rcParams.update(
     {
-        "font.size": 13,
+        "font.size": 17,
         "axes.edgecolor": INK2,
         "axes.labelcolor": INK,
         "xtick.color": INK2,
@@ -37,6 +37,15 @@ plt.rcParams.update(
         "lines.markersize": 8,
     }
 )
+
+
+def ncpus(spec: str) -> int:
+    """'0-3,8' -> 5 (same as agentsched.run.ncpus, without its server deps)."""
+    n = 0
+    for part in filter(None, (spec or "").split(",")):
+        lo, _, hi = part.partition("-")
+        n += int(hi or lo) - int(lo) + 1
+    return n
 
 
 def _save(fig, out, name):
@@ -57,7 +66,7 @@ def interference(files: dict[str, str], out: str):
     rows = {k: json.load(open(v)) for k, v in files.items() if os.path.exists(v)}
     if not rows:
         return
-    fig, axes = plt.subplots(2, len(rows), figsize=(5.2 * len(rows), 8), squeeze=False)
+    fig, axes = plt.subplots(1, len(rows), figsize=(4.4 * len(rows), 4.6), squeeze=False, sharey="row")
     for j, (plat, rs) in enumerate(rows.items()):
         base = next(r for r in rs if r["tool"] == "none")
         for tool in TOOL_COLOR:
@@ -67,16 +76,15 @@ def interference(files: dict[str, str], out: str):
             ks = [0] + [r["k"] for r in pts]
             dec = [1.0] + [r["decode_B4"] / base["decode_B4"] for r in pts]
             axes[0][j].plot(ks, dec, marker="o", color=TOOL_COLOR[tool], label=TOOL_LABEL[tool])
-            tk = [r["k"] for r in pts if r.get("tool_alone")]
-            ts = [r["tool_with_llm"] / r["tool_alone"] for r in pts if r.get("tool_alone")]
-            axes[1][j].plot(tk, ts, marker="o", color=TOOL_COLOR[tool], label=TOOL_LABEL[tool])
-        axes[0][j].set_title(plat, color=INK)
-        axes[0][j].set_ylabel("GPU decode speed\n(relative to no tools)")
-        axes[1][j].set_ylabel("tool runtime with LLM running\n(relative to tool alone)")
-        axes[1][j].set_xlabel("concurrent tool processes")
+
+        axes[0][j].set_title(plat, color=INK, fontsize=14)
+        if j == 0:
+            axes[0][j].set_ylabel("GPU decode speed\n(vs. no tools)")
+        axes[0][j].set_xlabel("concurrent tools")
         axes[0][j].axhline(1, color=INK2, lw=1, ls="--")
-        axes[1][j].axhline(1, color=INK2, lw=1, ls="--")
-    axes[0][0].legend(frameon=False)
+        axes[0][j].set_ylim(0, 1.1)
+    handles = [plt.Line2D([], [], color=c, marker="o", label=TOOL_LABEL[t]) for t, c in TOOL_COLOR.items()]
+    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.04))
     _save(fig, out, "interference")
 
 
@@ -104,8 +112,6 @@ def ratio(summary: str, out: str, name: str, title: str):
     """Throughput vs sandbox cores per GPU (one line per policy, one panel per agent count)."""
     if not os.path.exists(summary):
         return
-    from agentsched.run import ncpus
-
     rows = json.load(open(summary))
     ns = sorted({r["n_agents"] for r in rows})
     fig, axes = plt.subplots(1, len(ns), figsize=(5.2 * len(ns), 4.4), squeeze=False)
@@ -144,21 +150,76 @@ def timeline(run_json: str, out: str, name: str, t0: float = 40, t1: float = 100
     _save(fig, out, name)
 
 
+def sim_ratio(sim_json: str, out: str, measured: dict[str, str] | None = None):
+    """Simulated throughput vs sandbox cores per GPU, with the Little's-law knee; measured points overlaid."""
+    if not os.path.exists(sim_json):
+        return
+    d = json.load(open(sim_json))
+    plats = [p for p in ("A100 disaggregated", "M4 (unified)") if any(r["platform"] == p for r in d["ratio"])]
+    fig, axes = plt.subplots(1, len(plats), figsize=(6 * len(plats), 4.6), squeeze=False)
+    for ax, plat in zip(axes[0], plats):
+        for pol in ("naive", "static_cap", "joint"):
+            pts = sorted((r["cores"], r["steps_per_s"] * 60) for r in d["ratio"] if r["platform"] == plat and r["policy"] == pol)
+            if pts:
+                ax.plot(*zip(*pts), marker="o", color=POLICY_COLOR[pol], label=POLICY_LABEL[pol] + " (sim)")
+        knee = d["provisioning"][plat]["cores_needed"]
+        ax.axvline(knee, color=INK2, ls="--", lw=1.5)
+        ax.annotate(f"Little's law: {knee:.1f} cores", (knee, ax.get_ylim()[1] * 0.08), xytext=(6, 0),
+                    textcoords="offset points", color=INK, fontsize=11)
+        if measured and plat in measured and os.path.exists(measured[plat]):
+            rows = json.load(open(measured[plat]))
+            for pol in ("naive", "static_cap", "joint"):
+                pts = sorted((ncpus(r["tool_cpus"]), r["steps_per_min"]) for r in rows if r["policy"] == pol and r["n_agents"] == max(x["n_agents"] for x in rows))
+                if pts:
+                    ax.plot(*zip(*pts), marker="s", ls="none", mfc="none", mew=2, color=POLICY_COLOR[pol])
+        ax.set_xscale("log", base=2)
+        ax.set_xlabel("sandbox CPU cores per GPU")
+        ax.set_ylabel("agent steps / min")
+        ax.set_title(plat, color=INK)
+    axes[0][0].legend(frameon=False, fontsize=11)
+    _save(fig, out, "sim_ratio")
+
+
+def provisioning(sim_json: str, out: str, extra: dict[str, float] | None = None):
+    """Cores needed per GPU (Little's law) by platform: one horizontal bar each."""
+    if not os.path.exists(sim_json):
+        return
+    d = json.load(open(sim_json))["provisioning"]
+    items = {k: v["cores_needed"] for k, v in d.items() if "co-located" not in k}
+    items.update(extra or {})
+    names = list(items)
+    fig, ax = plt.subplots(figsize=(9, 0.75 * len(names) + 0.9))
+    ax.barh(names, [items[n] for n in names], color=POLICY_COLOR["joint"], height=0.55)
+    for i, n in enumerate(names):
+        ax.text(items[n], i, f"  {items[n]:.1f}", va="center", color=INK)
+    ax.set_xscale("log")
+    ax.set_xlabel("sandbox cores needed per GPU")
+    ax.invert_yaxis()
+    ax.grid(axis="y", visible=False)
+    _save(fig, out, "provisioning")
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else "results"
     out = sys.argv[2] if len(sys.argv) > 2 else "figures"
     interference(
         {
-            "Apple M4 (unified memory)": f"{res}/m4/interference.json",
-            "A100 server, tools on vLLM's cores": f"{res}/a100/interference_overlap.json",
-            "A100 server, tools on separate cores": f"{res}/a100/interference_disjoint.json",
+            "M4 · unified memory": f"{res}/m4/interference.json",
+            "4090 · shared cores": f"{res}/pc4090/interference_overlap.json",
+            "A100 · shared cores": f"{res}/a100/interference_overlap.json",
+            "A100 · separate cores": f"{res}/a100/interference_disjoint.json",
         },
         out,
     )
     sweep(f"{res}/m4/sweep_coding/summary.json", out, "m4_coding", "Apple M4: coding-agent tools")
-    sweep(f"{res}/m4/sweep_cpu/summary.json", out, "m4_cpu", "Apple M4: CPU-heavy tools, short actions")
+    sweep(f"{res}/m4/sweep_membw/summary.json", out, "m4_membw", "Apple M4: memory-heavy tools")
+    sweep(f"{res}/pc4090/sweep_coloc/summary.json", out, "pc_coloc", "RTX 4090: sandboxes share vLLM's cores")
+    ratio(f"{res}/pc4090/sweep_ratio/summary.json", out, "pc_ratio", "RTX 4090: sandbox cores per GPU")
+    ratio(f"{res}/a5000/sweep_ratio/summary.json", out, "a5000_ratio", "A5000: sandbox cores per GPU")
     sweep(f"{res}/a100/sweep_coloc/summary.json", out, "a100_coloc", "A100: sandboxes share vLLM's cores")
     ratio(f"{res}/a100/sweep_ratio/summary.json", out, "a100_ratio", "A100: how many sandbox cores does a GPU need?")
+    sim_ratio(f"{res}/sim.json", out, {"A100 disaggregated": f"{res}/a100/sweep_ratio/summary.json"})
+    provisioning(f"{res}/sim.json", out)
     for f in sorted(glob.glob(f"{res}/*/sweep_*/naive_n16*.json"))[:2] + sorted(glob.glob(f"{res}/*/sweep_*/joint_n16*.json"))[:2]:
         tag = f.replace(res + "/", "").replace("/", "_").replace(".json", "")
         timeline(f, out, f"timeline_{tag}")
