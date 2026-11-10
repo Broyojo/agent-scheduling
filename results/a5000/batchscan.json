@@ -1,0 +1,32 @@
+[
+ {
+  "B": 1,
+  "aggregate": 52,
+  "per_stream": null,
+  "reconstructed": true
+ },
+ {
+  "B": 4,
+  "aggregate": 192,
+  "per_stream": null,
+  "reconstructed": true
+ },
+ {
+  "B": 16,
+  "aggregate": 641,
+  "per_stream": null,
+  "reconstructed": true
+ },
+ {
+  "B": 64,
+  "aggregate": 1354,
+  "per_stream": null,
+  "reconstructed": true
+ },
+ {
+  "B": 128,
+  "aggregate": 1911,
+  "per_stream": null,
+  "reconstructed": true
+ }
+]

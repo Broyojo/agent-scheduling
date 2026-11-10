@@ -1,0 +1,25 @@
+[
+ {
+  "policy": "naive",
+  "n_agents": 24,
+  "tool_cpus": "0-3,8-11",
+  "mix": "coding",
+  "steps": 321,
+  "steps_per_min": 42.8,
+  "gen_tok_per_s": 165.40222222222224,
+  "gpu_busy": 0.9530184173710424,
+  "cpu_util": 70.172,
+  "decode_tok_s_per_stream": 45.777325565538604,
+  "tool_time_mean": {
+   "read": 0.009972178352957902,
+   "compile": 1.7165456299758044,
+   "grep": 0.20568567703354587,
+   "test": 91.20316162949894,
+   "build": 170.61507238733046
+  },
+  "tool_wait_mean": 7.8214486231128e-06,
+  "admit_wait_mean": 4.188002306950566e-06,
+  "step_latency_mean": 33.03469795994895,
+  "prompt_tokens_mean": 4204.728971962617
+ }
+]

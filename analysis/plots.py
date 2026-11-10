@@ -67,7 +67,10 @@ def interference(files: dict[str, str], out: str):
     rows = {k: json.load(open(v)) for k, v in files.items() if os.path.exists(v)}
     if not rows:
         return
-    fig, axes = plt.subplots(1, len(rows), figsize=(4.4 * len(rows), 4.6), squeeze=False, sharey="row")
+    ncol = 2
+    nrow = (len(rows) + 1) // 2
+    fig, grid = plt.subplots(nrow, ncol, figsize=(9.5, 3.1 * nrow + 0.6), squeeze=False, sharey=True)
+    axes = [[grid[k // ncol][k % ncol] for k in range(len(rows))]]
     for j, (plat, rs) in enumerate(rows.items()):
         base = next(r for r in rs if r["tool"] == "none")
         for tool in TOOL_COLOR:
@@ -79,14 +82,16 @@ def interference(files: dict[str, str], out: str):
             axes[0][j].plot(ks, dec, marker="o", color=TOOL_COLOR[tool], label=TOOL_LABEL[tool])
 
         axes[0][j].set_title(plat, color=INK, fontsize=14)
-        if j == 0:
+        if j % ncol == 0:
             axes[0][j].set_ylabel("GPU decode speed\n(vs. no tools)")
-        axes[0][j].set_xlabel("concurrent tools")
+        if j >= len(rows) - ncol:
+            axes[0][j].set_xlabel("concurrent tools")
         axes[0][j].axhline(1, color=INK2, lw=1, ls="--")
         axes[0][j].set_ylim(0, 1.1)
         axes[0][j].xaxis.set_major_locator(MaxNLocator(integer=True))
     handles = [plt.Line2D([], [], color=c, marker="o", label=TOOL_LABEL[t]) for t, c in TOOL_COLOR.items()]
-    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.04))
+    fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.06), fontsize=14)
+    fig.tight_layout()
     _save(fig, out, "interference")
 
 
@@ -224,13 +229,13 @@ def policy_bars(scenarios: list[tuple[str, list[str], dict]], out: str, name: st
     if not groups:
         return
     pols = [p for p in ("naive", "static_cap", "kv_aimd", "joint") if any(p in g for _, g in groups)]
-    fig, ax = plt.subplots(figsize=(9, 0.95 * len(groups) * len(pols) / 2 + 1.2))
+    fig, ax = plt.subplots(figsize=(10, 0.62 * len(groups) * len(pols) / 2 + 1.4))
     h = 0.8 / len(pols)
     for gi, (label, g) in enumerate(groups):
         for pi, pol in enumerate(pols):
             if pol in g:
                 y = gi + (pi - (len(pols) - 1) / 2) * h
-                ax.barh(y, g[pol], height=h * 0.9, color=POLICY_COLOR[pol], label=POLICY_LABEL[pol] if gi == 0 else None)
+                ax.barh(y, g[pol], height=h * 0.9, color=POLICY_COLOR[pol])
                 ax.text(g[pol], y, f" {g[pol]:.2f}x", va="center", fontsize=12, color=INK)
     ax.set_yticks(range(len(groups)))
     ax.set_yticklabels([g[0] for g in groups])
@@ -238,7 +243,10 @@ def policy_bars(scenarios: list[tuple[str, list[str], dict]], out: str, name: st
     ax.invert_yaxis()
     ax.set_xlabel("agent steps / min, relative to naive")
     ax.grid(axis="y", visible=False)
-    ax.legend(frameon=False, loc="lower right", fontsize=12)
+    from matplotlib.patches import Patch
+
+    ax.legend(handles=[Patch(color=POLICY_COLOR[p], label=POLICY_LABEL[p]) for p in pols], frameon=False,
+              loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=len(pols), fontsize=13)
     _save(fig, out, name)
 
 
@@ -268,7 +276,7 @@ def main():
             ("4090, 1 sandbox core\n24 agents", [f"{res}/pc4090/sweep_ratio/summary.json"], {"tool_cpus": "1,9"}),
             ("4090, tools share\nvLLM's cores", [f"{res}/pc4090/sweep_coloc/summary.json"], {}),
             ("A100, 8 sandbox cores\n16 agents", [f"{res}/a100/sweep_ratio/summary.json"], {"tool_cpus": "4-11"}),
-            ("A100, 8 sandbox cores\n128 agents (oversubscribed)", [f"{res}/a100/sweep_ratio_n128_oversub/summary.json"], {"tool_cpus": "4-11"}),
+            ("A100, 8 sandbox cores\n64 agents (8 per core)", [f"{res}/a100/sweep_oversub_steady/summary.json"], {"tool_cpus": "4-11"}),
             ("A100, tools share\nvLLM's cores", [f"{res}/a100/sweep_coloc/summary.json"], {}),
         ],
         out,

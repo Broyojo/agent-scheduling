@@ -62,6 +62,9 @@
   }
   .thesis em { color: #f2c75c; font-style: normal; }
   .formula { font-size: 32pt; font-weight: 700; text-align: center; margin: 0.12in 0 0.18in; }
+  .roof { display: grid; grid-template-columns: 1fr auto; gap: 0.25in; align-items: center; }
+  table.mini { font-size: 26pt; width: auto; }
+  table.mini td, table.mini th { padding: 0.06in 0.12in; }
   footer {
     position: absolute; bottom: 0; left: 0; right: 0; height: 0.8in; padding: 0 0.8in;
     display: flex; align-items: center; justify-content: space-between; font-size: 20pt; color: var(--muted);
@@ -117,16 +120,72 @@
     </div>
     <div class="card stat">
       <div class="big gpu">0</div>
-      <p>of the 12 serving engines &amp; RL frameworks we checked use CPU load. All admit work on <b>GPU KV-cache</b>; sandbox caps are hand-set.<br><span class="src">vLLM, SGLang, TRT-LLM, Dynamo, llama.cpp, verl, prime-rl, SkyRL, AReaL, ROLL, slime, OpenRLHF</span></p>
+      <p>of 12 serving engines &amp; RL frameworks we checked look at CPU load. All admit on <b>GPU KV-cache</b>; sandbox caps are hand-set.</p>
+    </div>
+    
+    <div class="card note">
+      <b>Closest work.</b> GPU-side KV policies for tool calls (InferCept, Continuum); CPU-aware agent serving on one datacenter node (MARS, CPU-centric agentic AI); laptop interference for retrieval (PhaseGate); disaggregated sandboxes (DeepSeek DSec). <b>New here:</b> one model across deployments, sizing rule, measured on 4 platforms.
     </div>
   </section>
 
   <!-- ============ 2. APPROACH ============ -->
   <section>
-    <h2>One scheduler, any deployment</h2>
+    <h2>Approach &amp; sizing</h2>
+    
     <div class="thesis">Agent tools sit on the GPU's critical path. Schedule them by their <em>effect on GPU idle time</em>.</div>
+    
     <div class="card">
-      <h3>What CPU tools share with the GPU</h3>
+      <h3>The joint scheduler</h3>
+      <svg viewBox="0 0 800 300" width="100%">
+        <g font-size="25">
+          <text x="20" y="30" font-weight="700" fill="#52514e">signals</text>
+          <rect x="20" y="45" width="300" height="60" rx="12" fill="#dbe8f8"/><text x="40" y="84">GPU idle fraction</text>
+          <rect x="20" y="120" width="300" height="60" rx="12" fill="#fde3d8"/><text x="40" y="159">tool queueing delay</text>
+          <rect x="20" y="195" width="300" height="60" rx="12" fill="#f3e6c8"/><text x="40" y="234">GPU decoding now?</text>
+          <path d="M330 150 L430 150" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+          <text x="460" y="30" font-weight="700" fill="#52514e">actions</text>
+          <rect x="440" y="45" width="350" height="60" rx="12" fill="#2a78d6"/><text x="458" y="84" fill="#fff">admit ± agents</text>
+          <rect x="440" y="120" width="350" height="60" rx="12" fill="#eb6834"/><text x="458" y="159" fill="#fff">run shortest tool first</text>
+          <rect x="440" y="195" width="350" height="60" rx="12" fill="#b3862a"/><text x="458" y="234" fill="#fff">hold memory-heavy tools</text>
+        </g>
+      </svg>
+      <p class="note">Baselines: <b style="color:#eb6834">naive</b> (everything at once) · <b style="color:#1baf7a">static cap</b> (RL frameworks) · <b style="color:#b3862a">KV-only AIMD</b> (prime-rl, ThunderAgent)</p>
+    </div>
+    
+    <div class="card">
+      <h3>1. One rule sizes the sandbox pool</h3>
+      <div class="formula">cores per GPU = <span style="color:#2a78d6">GPU steps/s</span> &times; <span style="color:#eb6834">CPU-s per tool call</span></div>
+      <div>
+        <img src="fig/roofline.png" alt="Agent roofline: measured throughput vs sandbox cores, normalized">
+        <table class="mini" style="margin:0.15in auto 0">
+          <tr><th>cores/GPU</th><th>M4</th><th>4090</th><th>A5000</th><th>A100</th></tr>
+          <tr><td></td><td><b>0.6</b></td><td><b>47</b></td><td><b>66</b></td><td><b>125</b></td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. RESULTS ============ -->
+  <section>
+    <h2>Interference &amp; scheduling</h2>
+    <div class="card">
+      <h3>2. Tools slow the GPU: via memory bandwidth on a Mac, via stolen cores on a server</h3>
+      <img src="fig/interference.png" alt="GPU decode speed vs concurrent tools on four platforms">
+    </div>
+    
+    
+    
+    <div class="card">
+      <h3>3. Fixed sandbox caps waste cores; joint scheduling tracks the bottleneck</h3>
+      <img src="fig/policy_bars.png" alt="Throughput by policy relative to naive across scenarios">
+    </div>
+  </section>
+
+  <!-- ============ 4. TAKEAWAYS ============ -->
+  <section>
+    <h2>Takeaways</h2>
+    <div class="card">
+      <h3>What tools share with the GPU</h3>
       <svg viewBox="0 0 800 330" width="100%">
         <g font-size="28" text-anchor="middle">
           <rect x="10" y="20" width="240" height="200" rx="18" fill="#fff" stroke="#52514e" stroke-width="3"/>
@@ -151,71 +210,24 @@
       </svg>
     </div>
     <div class="card">
-      <h3>The joint scheduler</h3>
-      <svg viewBox="0 0 800 300" width="100%">
-        <g font-size="25">
-          <text x="20" y="30" font-weight="700" fill="#52514e">signals</text>
-          <rect x="20" y="45" width="300" height="60" rx="12" fill="#dbe8f8"/><text x="40" y="84">GPU idle fraction</text>
-          <rect x="20" y="120" width="300" height="60" rx="12" fill="#fde3d8"/><text x="40" y="159">tool queueing delay</text>
-          <rect x="20" y="195" width="300" height="60" rx="12" fill="#f3e6c8"/><text x="40" y="234">GPU decoding now?</text>
-          <path d="M330 150 L430 150" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
-          <text x="460" y="30" font-weight="700" fill="#52514e">actions</text>
-          <rect x="440" y="45" width="350" height="60" rx="12" fill="#2a78d6"/><text x="458" y="84" fill="#fff">admit ± agents</text>
-          <rect x="440" y="120" width="350" height="60" rx="12" fill="#eb6834"/><text x="458" y="159" fill="#fff">run shortest tool first</text>
-          <rect x="440" y="195" width="350" height="60" rx="12" fill="#b3862a"/><text x="458" y="234" fill="#fff">hold memory-heavy tools</text>
-        </g>
-      </svg>
-      <p class="note">Baselines: <b style="color:#eb6834">naive</b> (everything at once) · <b style="color:#1baf7a">static cap</b> (RL frameworks) · <b style="color:#b3862a">KV-only AIMD</b> (prime-rl, ThunderAgent)</p>
-    </div>
-  </section>
-
-  <!-- ============ 3. RESULTS ============ -->
-  <section>
-    <h2>Results</h2>
-    <p class="note">N agents; each step = LLM call + real tool (grep, compile, numpy tests) in its own sandbox. Qwen3.5-4B on Apple M4 (llama.cpp), RTX 4090, A5000 and A100 (vLLM).</p>
-    <div class="card">
-      <h3>1. Tools slow the GPU: via bandwidth on a Mac, via stolen cores on a server</h3>
-      <img src="fig/interference.png" alt="GPU decode speed and tool runtime vs concurrent tools, per platform">
-    </div>
-    <div class="card">
-      <h3>2. Cores a GPU needs differ by 100&times; across platforms</h3>
-      <div class="formula">sandbox cores per GPU &asymp; <span style="color:#2a78d6">GPU steps/s</span> &times; <span style="color:#eb6834">CPU-seconds per tool call</span></div>
-      <img src="fig/provisioning.png" alt="Sandbox cores needed per GPU by platform (Little's law)">
-    </div>
-    <div class="card">
-      <h3>3. Hand-set caps waste the CPU; joint scheduling tracks the bottleneck</h3>
-      <img src="fig/sim_ratio.png" alt="Throughput vs sandbox cores per GPU, simulated and measured">
-    </div>
-  </section>
-
-  <!-- ============ 4. TAKEAWAYS ============ -->
-  <section>
-    <h2>Takeaways</h2>
-    <div class="card">
       <table>
-        <tr><th>platform</th><th>bottleneck</th><th>do this</th></tr>
-        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>memory bandwidth</td><td>hold memory-heavy tools while decoding</td></tr>
-        <tr><td><b>Workstation / server</b><br><span class="note">co-located</span></td><td>engine starved of CPU</td><td>pin the inference engine to its own cores</td></tr>
-        <tr><td><b>Disaggregated</b></td><td>sandbox cores</td><td>provision by Little's law; overcommit; no fixed caps</td></tr>
+        <tr><th>platform</th><th>do this</th></tr>
+        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>hold memory-heavy tools while the GPU decodes</td></tr>
+        <tr><td><b>Workstation</b><br><span class="note">few cores</span></td><td>pin the engine to its own core; the CPU, not the GPU, sets throughput</td></tr>
+        <tr><td><b>GPU server</b><br><span class="note">16&ndash;32 cores/GPU</span></td><td>a coding agent needs ~125 &rarr; move sandboxes off-box (why DeepSeek built DSec)</td></tr>
+        <tr><td><b>Any</b></td><td>size by the rule above; never a fixed cap (up to 4.9&times; loss)</td></tr>
       </table>
     </div>
-    <div class="card">
-      <h3>Contributions</h3>
-      <ul>
-        <li>CPU&harr;GPU interference measured on 4 platforms</li>
-        <li>Little's-law rule for sandbox cores per GPU, validated by simulation + hardware</li>
-        <li>Joint CPU+GPU scheduler vs. KV-only and fixed-cap practice</li>
-      </ul>
-    </div>
+    
     <div class="card">
       <h3>Next</h3>
-      <ul><li>Real SWE-bench agent traces</li><li>Networked sandbox pool</li><li>Multi-GPU, bigger models</li></ul>
+      <ul><li>Real SWE-bench traces</li><li>Networked sandbox pool</li><li>Multi-GPU, bigger models</li></ul>
     </div>
-    <p class="src">Related: MARS 2604.26963 · CPU-centric agentic AI 2511.00739 · Continuum 2511.02230 · InferCept ICML'24 · PhaseGate 2610.04537 · DeepSeek DSec 2609.22978 · TraceLab 2606.30560</p>
+    
   </section>
 </main>
 <footer>
-  <span>CS 7001 Mini Project 3, Fall 2026</span>
+  <span>CS 7001 Mini Project 3 · Testbed: N closed-loop agents, each step = LLM call + real tool (read, grep, compile, numpy tests) in its own sandbox; Qwen3.5-4B on M4 (llama.cpp), RTX 4090, A5000, A100 (vLLM)</span>
   <span>Code: github.com/Broyojo/agent-scheduling</span>
 </footer>
 </body>

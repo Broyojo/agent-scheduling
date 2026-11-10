@@ -170,6 +170,8 @@ def sweep_points(res: str, sub: str) -> list[dict]:
             x, xw = r["steps_per_min"] / 60, None
             if tb and os.path.exists(run) and r.get("mix", "coding") == "coding":
                 x, xw, _ = work_throughput(run, tb)
+            if r.get("mix", "coding") != "coding":
+                continue
             if c and x > 0:
                 pts.append({"cores": c, "x": x, "xw": xw if xw is not None else x, "policy": r["policy"],
                             "n": r["n_agents"], "sweep": os.path.basename(os.path.dirname(f))})
@@ -189,8 +191,8 @@ def roofline(res="results", out="figures"):
     marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^"}
     fig, ax = plt.subplots(figsize=(8.5, 5.6))
     ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=2.5)
-    ax.annotate("CPU-bound:\nX = cores / W", (0.04, 0.05), color=INK2, fontsize=13)
-    ax.annotate("GPU-bound: X = X_max", (6, 1.08), color=INK2, fontsize=13)
+    ax.annotate("CPU-bound:  X = cores / W", (0.012, 0.25), color=INK, fontsize=14)
+    ax.annotate("GPU-bound:  X = X_max", (1.3, 1.25), color=INK, fontsize=14)
     seen = set()
     for label, sub in PLATFORMS.items():
         p = prov.get(label)
