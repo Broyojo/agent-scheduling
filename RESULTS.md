@@ -1,72 +1,125 @@
-# Results so far
+# MP3 results: scheduling agentic workloads across CPUs and GPUs
 
-_Last updated overnight, Nov 9–10, 2026. Status of each item: **solid**, **preliminary** or **pending**._
+_Written overnight, Nov 9–10, 2026, for review in the morning. Each finding is marked **solid**, **preliminary** or **negative**._
+
+## TL;DR
+1. **Tools slow the GPU through different routes on different machines (solid).**
+   - On unified memory (Apple M4) the route is DRAM bandwidth. One memory-heavy tool cuts decode speed by 27%; CPU-bound tools cost under 5%.
+   - On discrete GPU servers the route is the inference engine's CPU cores. Tools that oversubscribe vLLM's cores cut decode by up to 81%.
+   - Tools on separate cores leave decode untouched.
+2. **An "agent roofline" sizes the sandbox pool (solid at low core counts).** Throughput ≤ min(GPU capacity, cores / CPU-seconds per tool call), so **sandbox cores per GPU ≈ GPU steps/s × CPU-s per tool call** (Little's law).
+   - Measured requirements: **M4 ≈ 0.6, RTX 4090 ≈ 73, A5000 ≈ 66, A100 ≈ 125** cores per GPU for our coding-agent tool mix.
+   - Measured 4090 and A100 throughput lands on the predicted CPU-bound line within about 15–20%.
+   - A typical GPU server has 16–32 cores per GPU, so coding agents run CPU-bound on GPU servers. That explains why DeepSeek built a separate sandbox cluster (DSec).
+3. **Fixed sandbox caps are the costly mistake (solid).** A hand-set cap of 10 concurrent tools, the common RL-framework practice, delivers flat throughput as cores grow: **4.9× below naive at 64 cores** on the A100.
+4. **Our joint scheduler (preliminary, modest).**
+   - It matches the best policy where nothing is shared, and helps when tools share the engine's cores (+13% on the A100).
+   - On the 4090 it is +19% vs naive and 1.9× vs the cap at 1 core.
+   - **Negative result:** on a saturated M4, gating memory-heavy tools makes them 20–35% faster but does not raise throughput. The GPU has no idle time to absorb them, which the simulator also predicts.
 
 ## Setup
-- **Workload:** N closed-loop agents. Each step is an LLM call (about 200 generated tokens, lognormal, with a prefix-cached growing context) followed by one real tool call in the agent's own sandbox.
-- **Tool mix** (coding-agent-like): read 30%, grep 25%, compile 15%, numpy test suite 25%, larger test suite ("build") 5%. Synthetic kernels are used for the interference tests: a pure-Python CPU loop and a 2×64 MB memory stream.
-- **Model:** Qwen3.5-4B everywhere: llama.cpp (Q4_K_M, Metal) on the M4, and vLLM 0.29 (BF16) on the GPUs.
+- **Agents:** N closed-loop agents. Each step is an LLM call (lognormal, mean about 227 generated tokens) on a prefix-cached, growing context, followed by one real tool call in the agent's own sandbox. The tool mix is read 30%, grep 25%, compile 15%, numpy test suite 25% and a larger numpy suite 5%.
+- **Model:** Qwen3.5-4B on all platforms: llama.cpp (Q4_K_M, Metal, 8-bit KV) on the M4, and vLLM 0.29 (BF16) on the GPUs.
 - **Platforms:**
 
-  | Name | Hardware | Role |
+  | Platform | Engine pinning | Sandbox |
   |---|---|---|
-  | M4 | Mac mini, 16 GB unified memory | laptop / edge |
-  | 4090 | RTX 4090 + i9-9900K, 16 threads | workstation |
-  | A5000 | dmserv2 | mid-range server |
-  | A100 | A100-80GB | datacenter server |
+  | M4 Mac mini, 16 GB | llama.cpp | Docker (OrbStack) |
+  | RTX 4090 + i9-9900K (8 cores / 16 threads) | vLLM on 1 physical core | pinned processes |
+  | A5000 on dmserv2 (EPYC 7452) | vLLM on 4 cores | pinned processes |
+  | A100-80GB (EPYC 7702) | vLLM on 4 cores | pinned processes |
 
-  On the GPU machines, vLLM is pinned to 4 cores (A100/A5000) or 1 physical core (4090). Tools are pinned either to the **same** cores (co-located) or to **disjoint** cores (disaggregated-style).
 - **Policies:**
-  - `naive`: everything runs at once.
-  - `static_cap`: a fixed limit of 10 concurrent tools, like the sandbox semaphores RL frameworks ship.
-  - `kv_aimd`: admission controlled only by KV usage, like prime-rl and ThunderAgent.
-  - `joint` (ours): tools are capped at the core count and run shortest-expected-first; on unified memory, memory-heavy tools are held during decode; admission grows while tools never queue and shrinks when more tools wait than there are cores.
+  - `naive`: run everything at once.
+  - `static_cap`: at most 10 concurrent tools, FIFO.
+  - `kv_aimd`: admission driven only by KV usage, like prime-rl and ThunderAgent.
+  - `joint` (ours): tools capped at the sandbox cores and run shortest-expected-first; admission grows while tools never queue and shrinks when more tools wait than there are cores; on unified memory, memory-heavy tools are held while the GPU decodes.
+- **Metrics:** agent steps/min, plus work-weighted steps/min. The work-weighted version counts each completed step by its tool's CPU cost relative to the mix mean, which avoids crediting cheap tools that cycle while expensive ones are still running.
 
-## 1. CPU↔GPU interference (solid)
-GPU decode speed (4 streams) relative to no tools. Data: `results/*/interference*.json`. Figure: `poster/fig/interference.png`.
+## 1. Interference (solid)
+GPU decode speed with 4 streams, relative to no tools. Data in `results/*/interference*.json`; figure in `poster/fig/interference.png`.
 
 | Platform, tool placement | 1 tool | 4 tools | 16 tools |
 |---|---|---|---|
-| **M4**, memory-streaming tool | **×0.73** | **×0.54** | ×0.45 (8 tools) |
-| M4, CPU-bound tool | ×1.01 | ×0.96 | ×0.96 (8 tools) |
-| M4, numpy tests | ×0.97 | ×0.88 | ×0.82 (8 tools) |
-| **A100**, tools on vLLM's 4 cores (memory / test / CPU) | 0.95 / 0.99 / 0.99 | 0.65 / 0.96 / 0.95 | **0.19 / 0.46 / 0.77** |
+| M4, memory-streaming tool | ×0.73 | ×0.54 | ×0.45 (at 8) |
+| M4, CPU-bound tool | ×1.01 | ×0.96 | ×0.96 (at 8) |
+| M4, numpy tests | ×0.97 | ×0.88 | ×0.82 (at 8) |
+| A100, tools on vLLM's 4 cores (memory / test / CPU) | 0.95 / 0.99 / 0.99 | 0.65 / 0.96 / 0.95 | 0.19 / 0.46 / 0.77 |
 | A5000, tools on vLLM's 4 cores (memory / test / CPU) | 0.98 / 1.00 / 1.00 | 0.86 / 0.91 / 1.01 | 0.17 / 0.81 / 0.99 |
-| **4090**, tools on vLLM's core (memory / test / CPU) | 1.01 / 1.01 / 1.01 | 0.93 / 0.99 / 0.99 | **0.56 / 0.58 / 0.66** |
-| Any GPU server, tools on **separate** cores | ×1.0 | ×1.0 | ×1.0 (4090 memory-heavy: ×0.80) |
+| 4090, tools on vLLM's core (memory / test / CPU) | 1.01 / 1.01 / 1.01 | 0.93 / 0.99 / 0.99 | 0.56 / 0.58 / 0.66 |
+| A100 or A5000, tools on separate cores | ×1.00 | ×0.99 | ×1.00 |
+| 4090, tools on separate cores | ×1.01 | ×1.01 | ×0.80 (memory-heavy only) |
 
-- **Unified memory couples through DRAM bandwidth.** A single memory-heavy tool costs 27% of decode, and the tool itself runs about 1.5× slower while the LLM decodes. CPU-bound tools barely matter.
-- **Discrete GPUs couple through the inference engine's CPU cores.** When tools oversubscribe the engine's cores, decode collapses (×0.2–0.6). Separate cores protect decode completely.
-- **Caveat (preliminary):** prefill throughput (2048-token prompts) drops roughly 2× with memory-heavy or numpy tools **even on separate cores** (A100 ×0.53, 4090 ×0.41). Short prefills are dominated by CPU-side overhead, which shared cache and memory bandwidth still affect. This is only 2 repetitions per point, so it's noisy.
-- Tool CPU time varies a lot by host CPU. The numpy test suite takes 5.8 s on the M4, 16.8 s on the i9-9900K, 22 s on the A100 host and 23 s on the A5000 host.
+- **The reverse direction:** on the M4, memory-heavy tools run about 1.4–1.5× slower while the LLM decodes. On the servers, tool runtime is unaffected by the LLM.
+- **Prefill (preliminary, noisy, 2 repetitions):** 2048-token prefill drops about 2× with memory-heavy or numpy tools **even on separate cores** (A100 ×0.53, 4090 ×0.41). Short prefills are CPU-overhead-bound and feel shared cache and memory. Decode is fully protected.
+- **Tool CPU cost depends on the host:** the numpy suite takes 5.8 s on the M4, 16.8 s on the i9-9900K, 22 s on the EPYC 7702 and 23 s on the EPYC 7452. The CPU-seconds per tool call (W) is a property of the host CPU as well as the tool.
 
-## 2. Provisioning rule (model solid; validation pending)
-By Little's law, busy sandbox cores = step throughput × CPU-seconds per tool call. At GPU saturation:
+## 2. Provisioning: the agent roofline
+GPU capacity X_max comes from a decode batch scan (aggregate tok/s at batch 1–128). Each agent step costs about 227 decode tokens plus prefill of new tokens, weighted by decode/prefill speed. W is the mix-weighted median tool runtime on one idle core (`results/*/toolbase.json`).
 
-> **sandbox cores per GPU ≈ X_max (GPU steps/s) × W (CPU-s per tool call)**
+| Platform | Max decode (tok/s) | X_max (steps/s) | W (CPU-s) | **Cores per GPU** |
+|---|---|---|---|---|
+| M4 | 82 (batch 16) | 0.23 | 2.40 | **0.6** |
+| RTX 4090 | 3,448 (batch 128) | 12.3 | 5.96 | **73** |
+| A5000 | 1,911 (batch 128)* | 6.8 | 9.69 | **66** |
+| A100 | 5,048 (batch 128) | 15.9 | 7.87 | **125** |
 
-| Platform | X_max (steps/s) | W (CPU-s) | Cores needed |
-|---|---|---|---|
-| M4 | 0.34 (B1/B4 fit; likely an overestimate) | 2.4 | **≈ 0.8** |
-| A100 | 11.1 (B1/B4 fit) | 7.8 | **≈ 87** |
-| 4090, A5000 | pending batch scan | | |
+\*The A5000 batch scan was reconstructed from console output (rounded), because the cluster was torn down before the file was copied. See `results/a5000/README.md`.
 
-- **M4 validation:** the coding sweep is GPU-bound (GPU 99–100% busy, CPU 12–32%) at every agent count, as predicted.
-- **Simulator** (`agentsched/sim.py`, calibrated from the measurements): within about 30% of measured M4 throughput. The batch-scaling fit overestimates llama.cpp at batch 16 (fit 130 tok/s, measured about 85). The batch scans on each GPU will replace the fit.
-- **Measured core sweeps** (A100 8–64 cores, A5000 4–32, 4090 2–14) are running, to compare the knee against the prediction.
+**Validation.** Figure: `poster/fig/roofline.png`, with throughput normalized by X_max and cores normalized by the predicted knee.
+- **4090** (physical cores; vLLM has its own core; 24 agents; 10-minute runs). Predicted CPU-bound throughput is C/W: 10, 20, 40 and 70 steps/min at 1, 2, 4 and 7 cores. Measured (naive) 9.3, 23.3, 47.7, 69.5, within 20%; the excess at 2–4 cores comes from hyperthreads.
+- **A100** (2 agents per core; 8-minute runs). Predicted 61, 122, 244, 488 steps/min at 8, 16, 32, 64 cores. Measured (naive) 68.7, 122.8, 193.2, 334.8. It holds at 8–16 cores and falls short by 20–30% at 32–64 cores.
+  - With 4 agents per core it is still short: 177.7 and 308.7.
+  - **Open question:** above about 3–5 steps/s something else saturates while the GPU is under 35% of capacity. The likely candidates are vLLM's API server pinned to 4 cores (parsing multi-thousand-token prompt arrays), or our single-process Python harness. Not separated yet.
+- **M4:** the coding sweep is GPU-bound at every agent count (GPU busy 0.99–1.00, CPU 12–36%), as predicted for a 0.6-core requirement. The best throughput (15.5–16 steps/min) is about at X_max (13.9 steps/min).
 
-## 3. Scheduling policies (preliminary)
-- **M4, coding mix:** all policies are within noise (8 → 15 steps/min from 2 → 8 agents). That's expected, since the GPU is the only bottleneck.
-- **Simulation, A100 with disaggregated 32 cores and 256 agents:**
-  - Joint scheduling matches naive throughput (3.74 vs 3.91 steps/s) while keeping far fewer agents active, which means fewer live sandboxes and less KV memory.
-  - The static cap of 10 tools is about 3× worse (1.2 steps/s), because it wastes 22 cores.
-- **Simulation, M4 with memory-heavy tools:** the decode gate is roughly neutral (−9% to +1%). At saturation the GPU has no idle windows to shift memory-heavy work into.
-- **Pending:** measured sweeps on the M4 (memory-heavy tools), A100, A5000 and 4090.
+## 3. Scheduling policies
+Steps/min. Figure: `poster/fig/policy_bars.png`.
 
-## Methodology notes and fixes made overnight
-- The first M4 runs were invalid because of swapping: 16 slots × 12K context plus 512 MB memory tools on a 16 GB machine. They were rerun with 8K slots, a q8 KV cache and 64 MB tool arrays (`results/m4_swapped_invalid` on the mac-mini).
-- The first GPU sweeps used 120 s windows, too short for 20–40 s tools on server CPUs (kept in `results/a100/sweep_ratio_short120s`, not used). They were rerun with 300 s windows and a 60 s warmup.
-- A phase-tagging bug in the interference benchmark was fixed: tool runs are now only counted if they start and end in the same phase.
-- The joint controller's first version cut admission whenever tools queued, which starves a CPU-bound system. It now holds admission steady while the bottleneck is saturated.
-- The numpy tools were relabeled from "mem" to "cpu" based on the M4 data. The decode gate now applies only on unified memory.
-- **Shared lab hosts:** sandbox cores were capped at 64 on the A100 host and 32 on dmserv2, and sweep tools run at `nice 10`. Other users' GPUs (A100 host GPUs 2–3) are untouched.
+| Scenario | naive | static cap | KV-only | **joint** |
+|---|---|---|---|---|
+| A100, 8 sandbox cores, 16 agents | 68.7 | 66.8 | – | 60.7 (0.88×) |
+| A100, 16 cores, 32 agents | 122.8 | 89.3 | – | 123.5 |
+| A100, 32 cores, 64 agents | 193.2 | 82.0 | – | 202.2 |
+| A100, 64 cores, 128 agents | 334.8 | **71.2** | – | 347.2 |
+| A100, tools share vLLM's cores (16 cores, 64 agents) | 108.0 | 40.0 | – | **122.2 (1.13×)** |
+| 4090, 1 core, 24 agents | 9.3 | 5.9 | – | **11.1 (1.19×)** |
+| 4090, 2 / 4 / 7 cores | 23.3 / 47.7 / 69.5 | 22.9 / 49.3 / 66.9 | – | 22.5 / 47.2 / 67.3 |
+| 4090, tools share vLLM's core (4 cores) | 42.8 | **49.1** | – | 44.5 |
+| M4, coding mix, 8 agents | 15.0 | 15.5 | 12.5 | 15.5 |
+| M4, memory-heavy tools, 8 agents (seed 1) | 16.38 | – | – | 16.12 |
+| M4, memory-heavy tools, 16 agents (seed 1) | 18.88 | – | – | 18.50 |
+
+- **The static cap's loss grows with cores:** 1.0× at 8 cores, 1.4× at 16, 2.4× at 32 and **4.9× at 64**. With a mix of short and long tools, the cap of 10 also starves the GPU (GPU busy 0.44–0.67).
+- **Joint** is within ±12% of naive when nothing is shared and there's no heavy oversubscription. It is +13% when tools share the engine's cores on the A100, but not on the 4090 (−9% vs the cap).
+- **M4 gating (negative):** memory-heavy tools take 2.5 s under joint vs 3.1–3.9 s under naive (20–35% faster), but throughput is unchanged (−1 to −2%). The simulator predicted the same neutral outcome. A third replicate (seed 2) is running.
+- **Heavy oversubscription** (128 agents on 8 cores, 5-minute windows): naive completes almost no expensive tools (work-weighted throughput about 0), while joint reaches about 80% of CPU capacity. But those runs were not in steady state, so they are excluded from the figures. A steady-state version (64 agents on 8 cores, 15-minute runs) is running.
+
+## 4. Simulator
+`agentsched/sim.py` is a discrete-event model: processor-sharing GPU with A(b) fitted to measurements, processor-sharing CPU, and a coupling term per deployment. It is calibrated from the measurements above.
+- It reproduces the M4 trend within about 30%, though it was calibrated before the batch scan.
+- It predicted the static-cap loss and the neutral M4 gate before we measured them.
+
+## Limitations and next steps
+- Agents are synthetic: real tool processes and real inference, but synthetic token content and a fixed tool mix. **Next:** replay real SWE-bench or TraceLab traces.
+- A third ceiling appears above about 3–5 steps/s (the engine API server or the harness) and needs isolating.
+- The A100 and A5000 hosts are shared lab machines, so other users add CPU noise. Sweeps there ran at low priority, and A5000 sweep data was discarded (see below).
+- Prefill interference is based on few repetitions.
+
+## What went wrong overnight, and how it was handled
+- **M4 swapping (twice).** First, the context/KV sizing plus 512 MB memory tools was too much for 16 GB. Later, llama.cpp's host-RAM prompt cache grew to about 17 GB of swap. Fixes: 8K slots, 8-bit KV, 64 MB tool arrays and `--cache-ram 0`. Affected runs are kept but marked invalid or degraded (`*_invalid`, `*_degraded_promptcache`).
+- **SkyPilot API outage.** The memory pressure restarted the API pod, and OrbStack then lost `localhost:80` to Tailscale Serve. Fixed by restoring the startup order (see the memory note).
+- **Short windows.** 120–300 s windows were too short for 20–40 s tools under oversubscription. Those runs are discarded or kept separately (`sweep_ratio_short120s`, `sweep_ratio_n128_oversub`).
+- **Nice-19 starvation on dmserv2.** Tools at low priority on a busy shared host barely ran, so the A5000 core sweep was discarded (`sweep_ratio_n128_nice19_invalid`).
+- **Corrections to the code:**
+  - Fixed a phase-tagging bug in the interference benchmark.
+  - Fixed the joint controller, which originally throttled CPU-bound systems.
+  - Relabeled the numpy tools from "mem" to "cpu" using the M4 data.
+  - Limited the memory gate to unified memory.
+
+## Files
+- **Poster:** `poster/poster.pdf` (36×24 in) and `poster/poster.html`.
+- **Talk outline:** `poster/pitch.md`.
+- **Figures:** `poster/fig/*.png`.
+- **Code:** `agentsched/` (harness, interference, simulator), `analysis/` (plots, provisioning) and `scripts/` (experiment queues).
+- **Raw data:** `results/<platform>/`.

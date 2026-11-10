@@ -1,0 +1,94 @@
+[
+ {
+  "policy": "naive",
+  "n_agents": 128,
+  "tool_cpus": "4-35",
+  "mix": "coding",
+  "steps": 1066,
+  "steps_per_min": 177.66666666666666,
+  "gen_tok_per_s": 666.8111111111111,
+  "gpu_busy": 1.0,
+  "cpu_util": 63.000697350069736,
+  "decode_tok_s_per_stream": 61.00387560820221,
+  "tool_time_mean": {
+   "read": 0.024122212241020274,
+   "compile": 2.222250588633549,
+   "test": 119.8874614612038,
+   "grep": 0.3535705420039853,
+   "build": 243.4992949179477
+  },
+  "tool_wait_mean": 1.2412531857027568e-05,
+  "admit_wait_mean": 6.065465419030771e-06,
+  "step_latency_mean": 43.394637169763726,
+  "prompt_tokens_mean": 4013.9493433395874
+ },
+ {
+  "policy": "joint",
+  "n_agents": 128,
+  "tool_cpus": "4-35",
+  "mix": "coding",
+  "steps": 1205,
+  "steps_per_min": 200.83333333333334,
+  "gen_tok_per_s": 763.5111111111111,
+  "gpu_busy": 0.8751698089297861,
+  "cpu_util": 37.57158774373259,
+  "decode_tok_s_per_stream": 70.9860638709939,
+  "tool_time_mean": {
+   "test": 26.59578035047648,
+   "read": 0.007584099317491899,
+   "build": 56.07562728960286,
+   "grep": 0.0881757210161978,
+   "compile": 0.5458023685961961
+  },
+  "tool_wait_mean": 5.049686531228674,
+  "admit_wait_mean": 0.8265552830847591,
+  "step_latency_mean": 18.561816756847737,
+  "prompt_tokens_mean": 4069.3078838174274
+ },
+ {
+  "policy": "naive",
+  "n_agents": 256,
+  "tool_cpus": "4-67",
+  "mix": "coding",
+  "steps": 1852,
+  "steps_per_min": 308.6666666666667,
+  "gen_tok_per_s": 1140.1444444444444,
+  "gpu_busy": 1.0,
+  "cpu_util": 58.622284122562675,
+  "decode_tok_s_per_stream": 22.096975717363403,
+  "tool_time_mean": {
+   "grep": 0.7091588588485407,
+   "read": 0.04834677765296001,
+   "compile": 3.518859185870737,
+   "test": 92.46814107974562,
+   "build": 166.76390374888635
+  },
+  "tool_wait_mean": 1.4110844980595436e-05,
+  "admit_wait_mean": 7.338153065602671e-06,
+  "step_latency_mean": 50.961951063294165,
+  "prompt_tokens_mean": 4059.6128509719224
+ },
+ {
+  "policy": "joint",
+  "n_agents": 256,
+  "tool_cpus": "4-67",
+  "mix": "coding",
+  "steps": 1669,
+  "steps_per_min": 278.1666666666667,
+  "gen_tok_per_s": 1068.325,
+  "gpu_busy": 1.0,
+  "cpu_util": 51.38077994428969,
+  "decode_tok_s_per_stream": 7.644179324790417,
+  "tool_time_mean": {
+   "compile": 0.587841048492706,
+   "read": 0.00911819366391916,
+   "grep": 0.1045240509905586,
+   "test": 30.488415057431823,
+   "build": 61.06990655611402
+  },
+  "tool_wait_mean": 4.084047594797391,
+  "admit_wait_mean": 3.63811041284107,
+  "step_latency_mean": 55.08669478129406,
+  "prompt_tokens_mean": 3834.5967645296587
+ }
+]

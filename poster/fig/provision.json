@@ -10,12 +10,12 @@
  },
  {
   "platform": "RTX 4090",
-  "amax_tok_s": 2045.4411492029183,
-  "amax_source": "B1/B4 fit",
+  "amax_tok_s": 3448.389694576037,
+  "amax_source": "batch scan",
   "prefill_tok_s": 39193.46178098822,
-  "gpu_max_steps_per_s": 7.908818532552508,
+  "gpu_max_steps_per_s": 12.290430716631377,
   "cpu_s_per_step": 5.958722121996835,
-  "cores_predicted": 47.12645194877917,
+  "cores_predicted": 73.23526140006079,
   "knee_cores": 7,
   "best_steps_per_min": 69.46666666666667,
   "curve": [
