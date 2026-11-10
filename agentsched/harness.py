@@ -50,6 +50,7 @@ class Config:
     warmup: float = 20.0
     steps_per_task: int = 10
     sys_tokens: int = 1500
+    max_ctx: int = 8000  # start a new task before an agent's context outgrows its server slot
     gen_mean: int = 200
     seed: int = 0
     tool_cap: int = 10
@@ -224,14 +225,16 @@ class Admission:
                 u = await self._kv_usage()
                 self.limit = min(n, self.limit + 1) if u < 0.7 else max(1, int(self.limit * 0.5))
             elif self.cfg.policy == "joint":
+                # Keep the bottleneck saturated without overloading it: grow while tools never
+                # queue (CPU has headroom), shrink only when more tools wait than there are cores.
                 t = self.mon.now()
-                busy = self.mon.busy_frac(t - period, t)
-                recent = [w for (tt, w) in self.disp.waits if tt > t - period]
-                wait = sum(recent) / len(recent) if recent else 0.0
-                if wait > 2.0:
-                    self.limit = max(1, int(self.limit * 0.75))
-                elif busy < 0.97 and wait < 0.5:
-                    self.limit = min(n, self.limit + 1)
+                qs = [c[3] for c in self.mon.counts if c[0] > t - period]
+                q = sum(qs) / len(qs) if qs else 0.0
+                step = max(1, int(self.limit * 0.1))
+                if q < 0.5:
+                    self.limit = min(n, self.limit + step)
+                elif q > max(1.0, self.cfg.cores):
+                    self.limit = max(1, self.limit - step)
             self.trace.append((self.mon.now(), self.limit))
             async with self.cond:
                 self.cond.notify_all()
@@ -304,6 +307,8 @@ async def agent(i: int, cfg: Config, client, mon, disp, adm, pool, rng, log, sto
             try:
                 rec["t_admit_wait"] = mon.now() - t_adm
                 n_gen = max(30, min(800, int(rng.lognormvariate(math.log(cfg.gen_mean), 0.5))))
+                if len(hist) + n_gen > cfg.max_ctx:
+                    break
                 rec["t_llm0"] = mon.now()
                 mon.llm_begin()
                 try:

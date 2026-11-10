@@ -34,6 +34,7 @@ def _cfg(a) -> harness.Config:
         tool_cap=a.tool_cap,
         reserve_cores=a.reserve,
         gen_mean=a.gen_mean,
+        sys_tokens=a.sys_tokens,
         backend=a.backend,
         model=a.model,
         sandbox=a.sandbox,
@@ -70,6 +71,7 @@ def main():
         p.add_argument("--tool-cap", type=int, default=10)
         p.add_argument("--reserve", type=int, default=1)
         p.add_argument("--gen-mean", type=int, default=200)
+        p.add_argument("--sys-tokens", type=int, default=1500)
         p.add_argument("--backend", default="llamacpp")
         p.add_argument("--model", default="")
         p.add_argument("--sandbox", default="docker")
