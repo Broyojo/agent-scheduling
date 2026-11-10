@@ -30,7 +30,7 @@ $R interference $S --tools cpu:60,membw:440,test --tool-cpus "$COLOC_CPUS" --ks 
 $R interference $S --tools cpu:60,membw:440,test --tool-cpus "$DISJ_CPUS" --ks 1,4,16 --out $OUT/interference_disjoint.json
 fi
 # E2: CPU:GPU ratio sweep with disjoint sandbox cores (disaggregated-style).
-AGENTSCHED_NICE=${RATIO_NICE:-0} $R sweep $S --mix coding --gen-mean 200 --ns $NS --policies $POLS \
+AGENTSCHED_NICE=${RATIO_NICE:-0} $R sweep $S --mix coding --gen-mean 200 --ns $NS --n-per-core ${N_PER_CORE:-0} --policies $POLS \
   --cpu-sets "$RATIO_SETS" --duration $DUR --warmup $WARM --outdir $OUT/sweep_ratio
 # E3: co-located: sandboxes share vLLM's cores.
 $R sweep $S --mix coding --gen-mean 200 --ns $NS --policies $POLS \

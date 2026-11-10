@@ -1,12 +1,12 @@
 [
  {
   "platform": "Apple M4",
-  "amax_tok_s": 168.1917821233886,
-  "amax_source": "B1/B4 fit",
+  "amax_tok_s": 82.47208241548215,
+  "amax_source": "batch scan",
   "prefill_tok_s": 386.2799423285486,
-  "gpu_max_steps_per_s": 0.34074849776991156,
+  "gpu_max_steps_per_s": 0.23066857837515709,
   "cpu_s_per_step": 2.394837996177375,
-  "cores_predicted": 0.8160374495997458
+  "cores_predicted": 0.552413876017045
  },
  {
   "platform": "RTX 4090",
@@ -24,7 +24,24 @@
   "prefill_tok_s": 21909.105418506027,
   "gpu_max_steps_per_s": 8.579017023892167,
   "cpu_s_per_step": 9.694436978921294,
-  "cores_predicted": 83.16873987921552
+  "cores_predicted": 83.16873987921552,
+  "knee_cores": 16,
+  "best_steps_per_min": 96.5,
+  "curve": [
+   [
+    4,
+    58.0
+   ],
+   [
+    8,
+    58.25
+   ],
+   [
+    16,
+    96.5
+   ]
+  ],
+  "max_cores_tested": 16
  },
  {
   "platform": "A100",
@@ -33,6 +50,23 @@
   "prefill_tok_s": 33729.61170243476,
   "gpu_max_steps_per_s": 11.203657722975311,
   "cpu_s_per_step": 7.871683563105762,
-  "cores_predicted": 88.19164834460769
+  "cores_predicted": 88.19164834460769,
+  "knee_cores": 32,
+  "best_steps_per_min": 182.5,
+  "curve": [
+   [
+    8,
+    60.0
+   ],
+   [
+    16,
+    128.5
+   ],
+   [
+    32,
+    182.5
+   ]
+  ],
+  "max_cores_tested": 32
  }
 ]

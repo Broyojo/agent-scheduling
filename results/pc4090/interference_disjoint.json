@@ -102,5 +102,17 @@
   "tool_alone_n": 8,
   "tool_with_llm": 18.248856638747384,
   "tool_with_llm_n": 8
+ },
+ {
+  "tool": "test",
+  "cls": "cpu",
+  "k": 16,
+  "decode_B1": 99.71389342946418,
+  "decode_B4": 84.57116567229022,
+  "prefill": 11592.464757512504,
+  "tool_alone": 45.630561623058064,
+  "tool_alone_n": 17,
+  "tool_with_llm": 39.34488149859453,
+  "tool_with_llm_n": 32
  }
 ]

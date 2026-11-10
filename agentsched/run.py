@@ -89,6 +89,7 @@ def main():
     p.add_argument("--ns", default="1,2,4,8,12,16")
     p.add_argument("--policies", default="naive,static_cap,kv_aimd,joint")
     p.add_argument("--cpu-sets", default="", help="semicolon-separated tool cpu lists to sweep, e.g. '0-3;0-7;0-15'")
+    p.add_argument("--n-per-core", type=float, default=0, help="if set, agents = this x cores of each cpu set (overrides --ns)")
     p.add_argument("--outdir", default="results/sweep")
 
     p = sub.add_parser("interference")
@@ -126,7 +127,8 @@ def main():
         os.makedirs(a.outdir, exist_ok=True)
         rows = []
         for cs in (a.cpu_sets.split(";") if a.cpu_sets else [a.tool_cpus]):
-            for n in map(int, a.ns.split(",")):
+            ns = [max(1, int(round(a.n_per_core * ncpus(cs))))] if a.n_per_core and cs else list(map(int, a.ns.split(",")))
+            for n in ns:
                 for pol in a.policies.split(","):
                     a.n, a.policy, a.tool_cpus = n, pol, cs
                     tag = f"_c{cs.replace(',', '+')}" if cs else ""

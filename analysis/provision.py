@@ -93,6 +93,7 @@ def main(res="results", out="figures"):
     os.makedirs(out, exist_ok=True)
     json.dump(rows, open(f"{out}/provision.json", "w"), indent=1)
     plot(rows, out)
+    roofline(res, out)
 
 
 def plot(rows, out):
@@ -129,6 +130,88 @@ def plot(rows, out):
     ax.set_ylabel("sandbox cores needed per GPU")
     ax.legend(frameon=False, loc="upper left")
     _save(fig, out, "provision_map")
+
+
+
+def work_throughput(run_json: str, tb: dict) -> tuple[float, float, dict]:
+    """(steps/s, work-weighted steps/s, completed-tool mix) for one run.
+
+    Work-weighted throughput counts each completed step as W[tool] / E[W]. It equals steps/s in
+    steady state but is not inflated when cheap tools cycle while expensive ones are still running.
+    """
+    d = json.load(open(run_json))
+    a, b = d["config"]["warmup"], d["config"]["duration"]
+    done = [r for r in d["steps"] if a <= r.get("t_t1", -1) <= b]
+    mean_w = sum(w * tb[k]["median"] for k, w in MIX.items())
+    work = sum(tb[r["tool"]]["median"] for r in done if r["tool"] in tb)
+    mix = {}
+    for r in done:
+        mix[r["tool"]] = mix.get(r["tool"], 0) + 1
+    return len(done) / (b - a), work / mean_w / (b - a), mix
+
+
+def sweep_points(res: str, sub: str) -> list[dict]:
+    """(cores, steps/s, work-weighted steps/s, policy, agents) from every measured sweep for a platform."""
+    import glob
+
+    tb = _load(f"{res}/{sub}/toolbase.json")
+    pts = []
+    for f in glob.glob(f"{res}/{sub}/sweep_*/summary.json"):
+        if "invalid" in f or "short" in f or "oversub" in f:
+            continue
+        for r in json.load(open(f)):
+            c = ncpus(r.get("tool_cpus")) or (9 if sub == "m4" else None)  # M4: Docker VM, 10 cores, 1 reserved
+            run = os.path.join(os.path.dirname(f), f"{r['policy']}_n{r['n_agents']}" + (f"_c{r['tool_cpus'].replace(',', '+')}" if r.get("tool_cpus") else "") + ".json")
+            x, xw = r["steps_per_min"] / 60, None
+            if tb and os.path.exists(run) and r.get("mix", "coding") == "coding":
+                x, xw, _ = work_throughput(run, tb)
+            if c and x > 0:
+                pts.append({"cores": c, "x": x, "xw": xw if xw is not None else x, "policy": r["policy"],
+                            "n": r["n_agents"], "sweep": os.path.basename(os.path.dirname(f))})
+    return pts
+
+
+def roofline(res="results", out="figures"):
+    """Normalized agent roofline: x = cores / C*, y = throughput / X_max, all platforms on one plot."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    from analysis.plots import INK, INK2, POLICY_COLOR, _save
+
+    prov = {r["platform"]: r for r in json.load(open(f"{out}/provision.json"))}
+    marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^"}
+    fig, ax = plt.subplots(figsize=(8.5, 5.6))
+    ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=2.5)
+    ax.annotate("CPU-bound:\nX = cores / W", (0.04, 0.05), color=INK2, fontsize=13)
+    ax.annotate("GPU-bound: X = X_max", (6, 1.08), color=INK2, fontsize=13)
+    seen = set()
+    for label, sub in PLATFORMS.items():
+        p = prov.get(label)
+        if not p:
+            continue
+        for q in sweep_points(res, sub):
+            if q["policy"] not in POLICY_COLOR or q["sweep"].startswith("sweep_coloc"):
+                continue
+            key = (label, q["policy"])
+            ax.plot(q["cores"] / p["cores_predicted"], q["xw"] / p["gpu_max_steps_per_s"], marker[label],
+                    color=POLICY_COLOR[q["policy"]], ms=9, mfc="none" if q["policy"] != "joint" else POLICY_COLOR["joint"],
+                    mew=2, alpha=0.9, label=None)
+            seen.add(key)
+    for label, m in marker.items():
+        if label in prov:
+            ax.plot([], [], m, color=INK2, mfc="none", mew=2, ms=9, label=label)
+    for pol in ("joint", "naive", "static_cap", "kv_aimd"):
+        ax.plot([], [], "o", color=POLICY_COLOR[pol], ms=9, label=pol.replace("_", " "))
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(0.01, 100)
+    ax.set_ylim(0.005, 2)
+    ax.set_xlabel("sandbox cores / predicted knee (C*)")
+    ax.set_ylabel("work-weighted throughput / X_max")
+    ax.legend(frameon=False, loc="lower right", ncol=2, fontsize=12)
+    _save(fig, out, "roofline")
 
 
 if __name__ == "__main__":
