@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent CPU-GPU Scheduling</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: 11in 8.5in; margin: 0; }
+  html { zoom: 0.30555; }
+  :root {
+    --ink: #0b0b0b; --ink2: #52514e; --muted: #8a8984; --line: #e4e3df;
+    --surface: #fcfcfb; --panel: #f4f3ef;
+    --gpu: #2a78d6; --cpu: #eb6834; --ok: #1baf7a; --gold: #b3862a; --navy: #003057;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--surface); }
+  body {
+    width: 36in; height: 24in; overflow: hidden;
+    font-family: Inter, "Helvetica Neue", Arial, sans-serif; color: var(--ink);
+    font-size: 28pt; line-height: 1.3;
+  }
+  header {
+    height: 3.6in; padding: 0.4in 0.8in 0.35in; background: var(--navy); color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 84pt; line-height: 1.02; margin: 0; font-weight: 800; letter-spacing: -1.5pt; }
+  header .sub { font-size: 38pt; margin-top: 0.15in; color: #c9d6e6; font-weight: 500; }
+  header .who { text-align: right; font-size: 32pt; line-height: 1.35; }
+  header .who b { font-size: 40pt; }
+  main {
+    height: calc(24in - 3.6in - 0.8in); padding: 0.45in 0.8in 0;
+    display: grid; grid-template-columns: 0.95fr 1fr 1.65fr 0.9fr; gap: 0.5in;
+  }
+  section { display: flex; flex-direction: column; gap: 0.32in; min-height: 0; }
+  h2 {
+    font-size: 50pt; margin: 0; font-weight: 800; color: var(--navy);
+    border-bottom: 6pt solid var(--gold); padding-bottom: 0.08in;
+  }
+  h3 { font-size: 34pt; margin: 0; font-weight: 700; }
+  p { margin: 0; }
+  .card { background: var(--panel); border-radius: 18pt; padding: 0.3in 0.32in; }
+  .big { font-size: 96pt; font-weight: 800; line-height: 1; color: var(--cpu); }
+  .big.gpu { color: var(--gpu); }
+  .stat { display: flex; gap: 0.25in; align-items: center; }
+  .stat p { font-size: 28pt; color: var(--ink2); }
+  .src { font-size: 18pt; color: var(--muted); }
+  .note { font-size: 24pt; color: var(--ink2); }
+  ul { margin: 0; padding-left: 0.4in; }
+  li { margin: 0.06in 0; }
+  img { width: 100%; display: block; }
+  .tbd {
+    border: 4pt dashed var(--muted); border-radius: 18pt; color: var(--muted);
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 30pt; padding: 0.3in; flex: 1;
+  }
+  table { border-collapse: collapse; width: 100%; font-size: 25pt; }
+  th, td { text-align: left; padding: 0.08in 0.1in; border-bottom: 2pt solid var(--line); vertical-align: top; }
+  th { color: var(--ink2); font-weight: 600; }
+  .thesis {
+    background: var(--navy); color: #fff; border-radius: 18pt; padding: 0.3in 0.35in;
+    font-size: 36pt; font-weight: 700; line-height: 1.25;
+  }
+  .thesis em { color: #f2c75c; font-style: normal; }
+  .formula { font-size: 32pt; font-weight: 700; text-align: center; margin: 0.12in 0 0.18in; }
+  .roof { display: grid; grid-template-columns: 1fr auto; gap: 0.25in; align-items: center; }
+  table.mini { font-size: 26pt; width: auto; }
+  table.mini td, table.mini th { padding: 0.06in 0.12in; }
+  footer {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 0.8in; padding: 0 0.8in;
+    display: flex; align-items: center; justify-content: space-between; font-size: 20pt; color: var(--muted);
+  }
+  svg text { font-family: Inter, "Helvetica Neue", Arial, sans-serif; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Keeping Both Busy: Scheduling Agent<br>Workloads Across CPUs and GPUs</h1>
+    <div class="sub">Agent tools sit on the GPU's critical path, so schedule them that way: from laptops to clusters</div>
+  </div>
+  <div class="who">
+    <b>David Andrews</b><br>
+    Advisor: Prof. Yingyan (Celine) Lin<br>
+    School of Computer Science, Georgia Tech<br>
+    dandrews47@gatech.edu
+  </div>
+</header>
+
+<main>
+  <!-- ============ 1. MOTIVATION ============ -->
+  <section>
+    <h2>Agents need both</h2>
+    <div class="card">
+      <svg viewBox="0 0 800 460" width="100%">
+        <defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" refX="20" refY="11" orient="auto"><path d="M0,0 L22,11 L0,22 z" fill="#0b0b0b"/></marker></defs>
+        <rect x="20" y="20" width="330" height="120" rx="20" fill="#2a78d6"/>
+        <text x="185" y="75" fill="#fff" font-size="42" font-weight="700" text-anchor="middle">GPU: think</text>
+        <text x="185" y="118" fill="#dbe8f8" font-size="26" text-anchor="middle">generate next action</text>
+        <rect x="450" y="20" width="330" height="120" rx="20" fill="#eb6834"/>
+        <text x="615" y="75" fill="#fff" font-size="42" font-weight="700" text-anchor="middle">CPU: act</text>
+        <text x="615" y="118" fill="#fde3d8" font-size="26" text-anchor="middle">tests · bash · docker</text>
+        <path d="M358 60 L444 60" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+        <path d="M442 105 L356 105" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+        <text x="20" y="190" font-size="28" fill="#0b0b0b"><tspan font-weight="700">1 agent</tspan><tspan fill="#52514e"> &#8212; each side idles</tspan></text>
+        <rect x="20" y="202" width="197" height="30" fill="#2a78d6"/><rect x="217" y="236" width="144" height="30" fill="#eb6834"/><rect x="361" y="202" width="170" height="30" fill="#2a78d6"/><rect x="531" y="236" width="249" height="30" fill="#eb6834"/>
+        <text x="20" y="315" font-size="28" fill="#0b0b0b"><tspan font-weight="700">N agents</tspan><tspan fill="#52514e"> &#8212; overlap, if scheduled</tspan></text>
+        <rect x="20" y="327" width="197" height="30" fill="#2a78d6"/><rect x="217" y="327" width="170" height="30" fill="#2a78d6" opacity=".75"/><rect x="387" y="327" width="197" height="30" fill="#2a78d6"/><rect x="583" y="327" width="197" height="30" fill="#2a78d6" opacity=".75"/>
+        <rect x="20" y="361" width="131" height="30" fill="#eb6834" opacity=".75"/><rect x="217" y="361" width="144" height="30" fill="#eb6834"/><rect x="387" y="361" width="183" height="30" fill="#eb6834" opacity=".75"/><rect x="583" y="361" width="197" height="30" fill="#eb6834"/>
+        <text x="20" y="440" font-size="24" fill="#52514e">time &#8594;</text>
+        <rect x="430" y="420" width="26" height="26" fill="#2a78d6"/><text x="464" y="442" font-size="24" fill="#52514e">GPU</text>
+        <rect x="540" y="420" width="26" height="26" fill="#eb6834"/><text x="574" y="442" font-size="24" fill="#52514e">CPU</text>
+      </svg>
+    </div>
+    <div class="card stat">
+      <div class="big">60%</div>
+      <p>of coding-agent time is in tools<br><span class="src">TraceLab, 4.3K Claude Code / Codex sessions</span></p>
+    </div>
+    <div class="card stat">
+      <div class="big gpu">0</div>
+      <p>of 12 engines &amp; RL frameworks we checked look at CPU load</p>
+    </div>
+    
+    <div class="card note">
+      <b>Prior work</b> tunes the GPU side during tool calls (InferCept, Continuum) or one platform (MARS, PhaseGate, DeepSeek DSec). <b>New:</b> one model across deployments + a sizing rule, measured on 4 platforms.
+    </div>
+    <div class="thesis">Agent tools sit on the GPU's critical path. Schedule them by their <em>effect on GPU idle time</em>.</div>
+  </section>
+
+  <!-- ============ 2. APPROACH ============ -->
+  <section>
+    <h2>Approach &amp; sizing</h2>
+    
+    
+    
+    <div class="card">
+      <h3>The joint scheduler</h3>
+      <svg viewBox="0 0 800 300" width="100%">
+        <g font-size="27">
+          <text x="20" y="30" font-weight="700" fill="#52514e">signals</text>
+          <rect x="20" y="45" width="300" height="60" rx="12" fill="#dbe8f8"/><text x="40" y="84">GPU idle fraction</text>
+          <rect x="20" y="120" width="300" height="60" rx="12" fill="#fde3d8"/><text x="40" y="159">tool queueing delay</text>
+          <rect x="20" y="195" width="300" height="60" rx="12" fill="#f3e6c8"/><text x="40" y="234">GPU decoding now?</text>
+          <path d="M330 150 L432 150" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+          <text x="460" y="30" font-weight="700" fill="#52514e">actions</text>
+          <rect x="440" y="45" width="350" height="60" rx="12" fill="#2a78d6"/><text x="458" y="84" fill="#fff">admit ± agents</text>
+          <rect x="440" y="120" width="350" height="60" rx="12" fill="#eb6834"/><text x="458" y="159" fill="#fff">run shortest tool first</text>
+          <rect x="440" y="195" width="350" height="60" rx="12" fill="#b3862a"/><text x="458" y="234" fill="#fff">hold memory-heavy tools</text>
+        </g>
+      </svg>
+      <p class="note">Baselines: <b style="color:#eb6834">naive</b> (everything at once) · <b style="color:#1baf7a">static cap</b> (RL frameworks) · <b style="color:#b3862a">KV-only AIMD</b> (prime-rl, ThunderAgent)</p>
+    </div>
+    
+    <div class="card">
+      <h3>1. One rule sizes the sandbox pool</h3>
+      <div class="formula">cores per GPU = <span style="color:#2a78d6">GPU steps/s</span> &times; <span style="color:#eb6834">CPU-s per tool call</span></div>
+      <div>
+        <img src="fig/roofline.png" alt="Agent roofline: measured throughput vs sandbox cores, normalized">
+        <table class="mini" style="margin:0.15in auto 0">
+          <tr><th>cores/GPU</th><th>M4</th><th>4090</th><th>A5000</th><th>A100</th></tr>
+          <tr><td></td><td><b>0.6</b></td><td><b>73</b></td><td><b>66</b></td><td><b>125</b></td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. RESULTS ============ -->
+  <section>
+    <h2>Interference &amp; scheduling</h2>
+    <div class="card">
+      <h3>2. Tools slow the GPU: via memory bandwidth on a Mac, via stolen cores on a server</h3>
+      <img src="fig/interference.png" alt="GPU decode speed vs concurrent tools on four platforms">
+    </div>
+    
+    
+    
+    <div class="card">
+      <h3>3. Fixed sandbox caps waste cores; joint scheduling tracks the bottleneck</h3>
+      <img src="fig/policy_bars.png" alt="Throughput by policy relative to naive across scenarios">
+    </div>
+  </section>
+
+  <!-- ============ 4. TAKEAWAYS ============ -->
+  <section>
+    <h2>Takeaways</h2>
+    <div class="card">
+      <h3>What tools share with the GPU</h3>
+      <svg viewBox="0 0 800 330" width="100%">
+        <g font-size="28" text-anchor="middle">
+          <rect x="10" y="20" width="240" height="200" rx="18" fill="#fff" stroke="#52514e" stroke-width="3"/>
+          <rect x="35" y="45" width="190" height="60" rx="10" fill="#2a78d6"/><text x="130" y="85" fill="#fff" font-weight="700">GPU</text>
+          <rect x="35" y="140" width="190" height="60" rx="10" fill="#eb6834"/><text x="130" y="180" fill="#fff" font-weight="700">CPU</text>
+          <rect x="20" y="108" width="220" height="28" fill="#b3862a"/><text x="130" y="130" fill="#fff" font-size="22" font-weight="700">shared memory</text>
+          <rect x="280" y="20" width="240" height="200" rx="18" fill="#fff" stroke="#52514e" stroke-width="3"/>
+          <rect x="305" y="45" width="190" height="60" rx="10" fill="#2a78d6"/><text x="400" y="85" fill="#fff" font-weight="700">GPU</text>
+          <rect x="305" y="140" width="190" height="60" rx="10" fill="#eb6834"/><text x="400" y="180" fill="#fff" font-weight="700">CPU cores</text>
+          <rect x="550" y="20" width="110" height="200" rx="18" fill="#fff" stroke="#52514e" stroke-width="3"/>
+          <rect x="565" y="45" width="80" height="150" rx="10" fill="#2a78d6"/><text x="605" y="130" fill="#fff" font-weight="700">GPU</text>
+          <rect x="680" y="20" width="110" height="200" rx="18" fill="#fff" stroke="#52514e" stroke-width="3"/>
+          <rect x="695" y="45" width="80" height="150" rx="10" fill="#eb6834"/><text x="735" y="130" fill="#fff" font-weight="700">CPU</text>
+          <path d="M660 120 L680 120" stroke="#52514e" stroke-width="4" stroke-dasharray="6 4"/>
+          <text x="130" y="265" font-weight="700" fill="#0b0b0b">Laptop</text>
+          <text x="130" y="300" font-size="26" fill="#52514e">bandwidth + cores</text>
+          <text x="400" y="265" font-weight="700" fill="#0b0b0b">GPU server</text>
+          <text x="400" y="300" font-size="26" fill="#52514e">cores</text>
+          <text x="670" y="265" font-weight="700" fill="#0b0b0b">Disaggregated</text>
+          <text x="670" y="300" font-size="26" fill="#52514e">critical path only</text>
+        </g>
+      </svg>
+    </div>
+    <div class="card">
+      <table>
+        <tr><th>platform</th><th>do this</th></tr>
+        <tr><td><b>Laptop</b><br><span class="note">unified memory</span></td><td>bandwidth is shared: each memory-heavy tool costs ~27% decode</td></tr>
+        <tr><td><b>Workstation</b><br><span class="note">few cores</span></td><td>CPU-bound: pin the engine to its own core</td></tr>
+        <tr><td><b>GPU server</b><br><span class="note">16&ndash;32 cores/GPU</span></td><td>needs ~125 sandbox cores/GPU &rarr; sandboxes off-box; engine needs &ge;16 cores (2&times;)</td></tr>
+        <tr><td><b>Any</b></td><td>size by the rule; never a fixed cap (up to 4.9&times; loss)</td></tr>
+      </table>
+    </div>
+    
+    
+    
+    <div class="card stat">
+      <div class="big">4.9&times;</div>
+      <p>throughput lost by a fixed cap of 10 sandboxes (A100, 64 cores)</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <span>CS 7001 Mini Project 3 · Testbed: N closed-loop agents, each step = LLM call + real tool (read, grep, compile, numpy tests) in its own sandbox; Qwen3.5-4B on M4 (llama.cpp), RTX 4090, A5000, A100 (vLLM)</span>
+  <span>Code: github.com/Broyojo/agent-scheduling</span>
+</footer>
+</body>
+</html>
