@@ -93,5 +93,24 @@
   "admit_wait_mean": 4.245837529500326e-06,
   "step_latency_mean": 50.69737600139032,
   "prompt_tokens_mean": 92.90666666666667
+ },
+ {
+  "policy": "joint",
+  "n_agents": 16,
+  "tool_cpus": "",
+  "mix": "membw",
+  "steps": 152,
+  "steps_per_min": 19.0,
+  "gen_tok_per_s": 70.98125,
+  "gpu_busy": 1.0,
+  "cpu_util": 18.483333333333334,
+  "decode_tok_s_per_stream": 5.011008272528402,
+  "tool_time_mean": {
+   "membw": 2.4864130550872927
+  },
+  "tool_wait_mean": 1.213555308371341,
+  "admit_wait_mean": 0.763852740938187,
+  "step_latency_mean": 50.365970987918494,
+  "prompt_tokens_mean": 82.875
  }
 ]

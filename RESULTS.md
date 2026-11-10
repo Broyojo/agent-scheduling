@@ -1,6 +1,6 @@
 # MP3 results: scheduling agentic workloads across CPUs and GPUs
 
-_Written overnight, Nov 9–10, 2026, for review in the morning. Each finding is marked **solid**, **preliminary** or **negative**._
+_Written overnight, Nov 9–10, 2026, for review in the morning. All experiments are finished, all machines are cleaned up, and no SkyPilot clusters are running. Each finding is marked **solid**, **preliminary** or **negative**._
 
 ## TL;DR
 1. **Tools slow the GPU through different routes on different machines (solid).**
@@ -88,12 +88,13 @@ Steps/min. Figure: `poster/fig/policy_bars.png`.
 | 4090, 2 / 4 / 7 cores | 23.3 / 47.7 / 69.5 | 22.9 / 49.3 / 66.9 | – | 22.5 / 47.2 / 67.3 |
 | 4090, tools share vLLM's core (4 cores) | 42.8 | **49.1** | – | 44.5 |
 | M4, coding mix, 8 agents | 15.0 | 15.5 | 12.5 | 15.5 |
-| M4, memory-heavy tools, 8 agents (seed 1) | 16.38 | – | – | 16.12 |
-| M4, memory-heavy tools, 16 agents (seed 1) | 18.88 | – | – | 18.50 |
+| M4, memory-heavy tools, 4 agents (seeds 1 / 2) | 12.50 / 12.50 | – | – | 12.38 / 12.50 |
+| M4, memory-heavy tools, 8 agents (seeds 1 / 2) | 16.38 / 16.38 | – | – | 16.12 / 16.50 |
+| M4, memory-heavy tools, 16 agents (seeds 1 / 2) | 18.88 / 18.75 | – | – | 18.50 / 19.00 |
 
 - **The static cap's loss grows with cores:** 1.0× at 8 cores, 1.4× at 16, 2.4× at 32 and **4.9× at 64**. With a mix of short and long tools, the cap of 10 also starves the GPU (GPU busy 0.44–0.67).
 - **Joint** is within ±12% of naive when nothing is shared and there's no heavy oversubscription. It is +13% when tools share the engine's cores on the A100, but not on the 4090 (−9% vs the cap).
-- **M4 gating (negative):** memory-heavy tools take 2.5 s under joint vs 3.1–3.9 s under naive (20–35% faster), but throughput is unchanged (−1 to −2%). The simulator predicted the same neutral outcome. A third replicate (seed 2) is running.
+- **M4 gating (negative, replicated over 2 clean seeds):** memory-heavy tools take 2.5 s under joint vs 3.1–4.2 s under naive (20–40% faster), but throughput is unchanged (±1.5%). The GPU is saturated, so the faster tools don't turn into more steps. The simulator predicted the same neutral outcome.
 - **Oversubscription is harmless in steady state (correction).** A100, 8 sandbox cores, 64 agents, 15-minute runs with a 5-minute warmup: naive gets 55.6 steps/min and joint 56.1, against a CPU limit of 61.
   - Linux's scheduler handles 8× oversubscription of CPU-bound tools without losing throughput.
   - The large gap seen in the earlier 5-minute runs with 128 agents was a startup transient: naive completed almost no expensive tools early on, while joint (shortest-first) did.
