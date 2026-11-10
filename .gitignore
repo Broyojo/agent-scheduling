@@ -1,0 +1,8 @@
+.DS_Store
+papers/*.pdf
+__pycache__/
+*.pyc
+.venv/
+models/
+*.gguf
+results/raw/
