@@ -1,0 +1,106 @@
+[
+ {
+  "tool": "none",
+  "cls": "cpu",
+  "k": 0,
+  "decode_B1": 98.17185574012103,
+  "decode_B4": 85.81558454268952,
+  "prefill": 39193.46178098822
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 1,
+  "decode_B1": 100.23128741347085,
+  "decode_B4": 86.98235571093652,
+  "prefill": 45881.305651068134,
+  "tool_alone": 7.787771146504383,
+  "tool_alone_n": 2,
+  "tool_with_llm": 7.770833464499447,
+  "tool_with_llm_n": 2
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 4,
+  "decode_B1": 100.23034071792137,
+  "decode_B4": 86.88046745295392,
+  "prefill": 16346.680293841988,
+  "tool_alone": 7.832115375751528,
+  "tool_alone_n": 8,
+  "tool_with_llm": 7.83895344350276,
+  "tool_with_llm_n": 8
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 16,
+  "decode_B1": 100.05420116910042,
+  "decode_B4": 86.63114396169927,
+  "prefill": 16151.314285660885,
+  "tool_alone": 18.33647925803143,
+  "tool_alone_n": 32,
+  "tool_with_llm": 18.107947385687112,
+  "tool_with_llm_n": 32
+ },
+ {
+  "tool": "membw:440",
+  "cls": "mem",
+  "k": 1,
+  "decode_B1": 100.15662460381668,
+  "decode_B4": 86.71920090083178,
+  "prefill": 16056.107818008988,
+  "tool_alone": 3.3586273315049766,
+  "tool_alone_n": 4,
+  "tool_with_llm": 3.400034752492502,
+  "tool_with_llm_n": 2
+ },
+ {
+  "tool": "membw:440",
+  "cls": "mem",
+  "k": 4,
+  "decode_B1": 99.51248851077099,
+  "decode_B4": 86.28109619984309,
+  "prefill": 13736.329516177848,
+  "tool_alone": 12.191043506125425,
+  "tool_alone_n": 8,
+  "tool_with_llm": 12.172067648871234,
+  "tool_with_llm_n": 8
+ },
+ {
+  "tool": "membw:440",
+  "cls": "mem",
+  "k": 16,
+  "decode_B1": 78.37119004018429,
+  "decode_B4": 68.44445889539526,
+  "prefill": 5596.775623954003,
+  "tool_alone": 53.92562170293786,
+  "tool_alone_n": 16,
+  "tool_with_llm": 53.66603719168825,
+  "tool_with_llm_n": 32
+ },
+ {
+  "tool": "test",
+  "cls": "cpu",
+  "k": 1,
+  "decode_B1": 100.22588805292591,
+  "decode_B4": 86.87363121949403,
+  "prefill": 16278.272126168238,
+  "tool_alone": 16.757777351995173,
+  "tool_alone_n": 2,
+  "tool_with_llm": 16.97698190400115,
+  "tool_with_llm_n": 2
+ },
+ {
+  "tool": "test",
+  "cls": "cpu",
+  "k": 4,
+  "decode_B1": 100.23394230021368,
+  "decode_B4": 86.81144208494179,
+  "prefill": 16251.126202698317,
+  "tool_alone": 18.395051793251696,
+  "tool_alone_n": 8,
+  "tool_with_llm": 18.248856638747384,
+  "tool_with_llm_n": 8
+ }
+]

@@ -10,6 +10,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 
 # Categorical slots from the reference palette (light surface); color follows the policy everywhere.
 POLICY_COLOR = {"joint": "#2a78d6", "naive": "#eb6834", "static_cap": "#1baf7a", "kv_aimd": "#eda100"}
@@ -83,6 +84,7 @@ def interference(files: dict[str, str], out: str):
         axes[0][j].set_xlabel("concurrent tools")
         axes[0][j].axhline(1, color=INK2, lw=1, ls="--")
         axes[0][j].set_ylim(0, 1.1)
+        axes[0][j].xaxis.set_major_locator(MaxNLocator(integer=True))
     handles = [plt.Line2D([], [], color=c, marker="o", label=TOOL_LABEL[t]) for t, c in TOOL_COLOR.items()]
     fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, bbox_to_anchor=(0.5, 1.04))
     _save(fig, out, "interference")

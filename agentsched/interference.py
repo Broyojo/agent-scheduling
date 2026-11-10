@@ -111,3 +111,20 @@ async def main(cfg: Config, specs: list[str], ks: list[int], Bs: list[int], reps
                 json.dump(rows, f, indent=1)
     with open(out, "w") as f:
         json.dump(rows, f, indent=1)
+
+
+async def batchscan(cfg: Config, Bs: list[int], n: int, out: str):
+    """Aggregate decode throughput vs batch size (no tools), to fit A(b) for the provisioning model."""
+    rng = random.Random(1)
+    rows = []
+    async with httpx.AsyncClient(timeout=900, limits=httpx.Limits(max_connections=max(Bs) + 8)) as client:
+        await decode(client, cfg, 2, 32, 0, rng)  # warm
+        for B in Bs:
+            t0 = time.perf_counter()
+            per = await decode(client, cfg, B, n, 0, rng)
+            wall = time.perf_counter() - t0
+            rows.append({"B": B, "per_stream": sum(per) / len(per), "aggregate": B * n / wall})
+            print(json.dumps(rows[-1]), flush=True)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    with open(out, "w") as f:
+        json.dump(rows, f, indent=1)

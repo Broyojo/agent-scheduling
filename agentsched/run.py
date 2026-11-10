@@ -104,6 +104,14 @@ def main():
     p.add_argument("--tool-secs", type=float, default=15)
     p.add_argument("--out", default="results/interference.json")
 
+    p = sub.add_parser("batchscan")
+    p.add_argument("--server", default="http://127.0.0.1:8080")
+    p.add_argument("--backend", default="llamacpp")
+    p.add_argument("--model", default="")
+    p.add_argument("--bs", default="1,4,16,64,128")
+    p.add_argument("--n", type=int, default=256)
+    p.add_argument("--out", default="results/batchscan.json")
+
     p = sub.add_parser("toolbase")
     p.add_argument("--sandbox", default="docker")
     p.add_argument("--tool-cpus", default="")
@@ -141,6 +149,9 @@ def main():
                 a.out,
             )
         )
+    elif a.cmd == "batchscan":
+        cfg = harness.Config(server=a.server, backend=a.backend, model=a.model)
+        asyncio.run(interference.batchscan(cfg, list(map(int, a.bs.split(","))), a.n, a.out))
     elif a.cmd == "toolbase":
         asyncio.run(toolbase(a.tools.split(","), a.reps, a.out, a.sandbox, a.tool_cpus))
 

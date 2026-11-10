@@ -1,0 +1,118 @@
+[
+ {
+  "tool": "none",
+  "cls": "cpu",
+  "k": 0,
+  "decode_B1": 137.29360526450165,
+  "decode_B4": 121.44047513257455,
+  "prefill": 33615.046135015735
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 1,
+  "decode_B1": 138.01087682113206,
+  "decode_B4": 120.2796074563759,
+  "prefill": 31469.457588124606,
+  "tool_alone": 8.919707691762596,
+  "tool_alone_n": 2,
+  "tool_with_llm": 9.354721209034324,
+  "tool_with_llm_n": 1
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 4,
+  "decode_B1": 138.05580531908942,
+  "decode_B4": 120.44553068121789,
+  "prefill": 31952.197881798544,
+  "tool_alone": 9.246885196461031,
+  "tool_alone_n": 6,
+  "tool_with_llm": 9.40202986029908,
+  "tool_with_llm_n": 6
+ },
+ {
+  "tool": "cpu:60",
+  "cls": "cpu",
+  "k": 16,
+  "decode_B1": 138.39199549933636,
+  "decode_B4": 120.40652582561296,
+  "prefill": 33863.742747434306,
+  "tool_alone": 9.159863950591534,
+  "tool_alone_n": 20,
+  "tool_with_llm": 9.299746024555393,
+  "tool_with_llm_n": 28
+ },
+ {
+  "tool": "membw:110",
+  "cls": "mem",
+  "k": 1,
+  "decode_B1": 138.03277053648645,
+  "decode_B4": 120.68693029594922,
+  "prefill": 32126.83717058003,
+  "tool_alone": 3.4402598809450864,
+  "tool_alone_n": 5,
+  "tool_with_llm": 3.378541703646382,
+  "tool_with_llm_n": 3
+ },
+ {
+  "tool": "membw:110",
+  "cls": "mem",
+  "k": 4,
+  "decode_B1": 138.27601411822175,
+  "decode_B4": 120.81919299440936,
+  "prefill": 32839.41978112019,
+  "tool_alone": 4.447463610741709,
+  "tool_alone_n": 14,
+  "tool_with_llm": 4.334288719448853,
+  "tool_with_llm_n": 11
+ },
+ {
+  "tool": "membw:110",
+  "cls": "mem",
+  "k": 16,
+  "decode_B1": 137.82862930719887,
+  "decode_B4": 120.12954917703767,
+  "prefill": 30753.138000590443,
+  "tool_alone": 11.341044689839086,
+  "tool_alone_n": 18,
+  "tool_with_llm": 11.511387941250135,
+  "tool_with_llm_n": 21
+ },
+ {
+  "tool": "test",
+  "cls": "mem",
+  "k": 1,
+  "decode_B1": 138.04914312307096,
+  "decode_B4": 121.21736637594108,
+  "prefill": 32657.75277868028,
+  "tool_alone": null,
+  "tool_alone_n": 0,
+  "tool_with_llm": 22.08801033021882,
+  "tool_with_llm_n": 2
+ },
+ {
+  "tool": "test",
+  "cls": "mem",
+  "k": 4,
+  "decode_B1": 137.91634429385363,
+  "decode_B4": 120.28739763493172,
+  "prefill": 32234.70805274701,
+  "tool_alone": null,
+  "tool_alone_n": 0,
+  "tool_with_llm": 22.095164368511178,
+  "tool_with_llm_n": 8
+ },
+ {
+  "tool": "test",
+  "cls": "mem",
+  "k": 16,
+  "decode_B1": 137.94680186839588,
+  "decode_B4": 121.15835445258806,
+  "prefill": 37287.31920926636,
+  "tool_alone": null,
+  "tool_alone_n": 0,
+  "tool_with_llm": 23.516815912643715,
+  "tool_with_llm_n": 28
+ }
+]

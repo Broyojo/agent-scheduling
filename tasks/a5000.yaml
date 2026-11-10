@@ -13,11 +13,13 @@ envs:
   VLLM_CPUS: 0-3
   COLOC_CPUS: 0-3
   DISJ_CPUS: 4-123
-  RATIO_SETS: 4-11;4-19;4-35;4-67;4-123
+  RATIO_SETS: 4-7;4-11;4-19;4-35
   COLOC_SWEEP: 0-15
   NS: "128"
   DURATION: "300"
   WARMUP: "60"
+  SKIP_E1: "1"
+  RATIO_NICE: "10"
 setup: |
   pip install -q httpx psutil pytest hypothesis
 run: |

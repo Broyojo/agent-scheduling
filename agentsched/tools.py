@@ -20,11 +20,12 @@ TOOLS: dict[str, tuple[str, str, int]] = {
     "read": ("cat {PY}/json/decoder.py {PY}/json/encoder.py", "light", 900),
     "grep": ("grep -rn 'import' {PY} | wc -l", "light", 120),
     "compile": ("cd {PY} && {PYBIN} -m compileall -f -q -d /tmp " + _DIRS, "cpu", 60),
-    "test": ("cd /tmp && {PYBIN} -m pytest -q -p no:cacheprovider --pyargs numpy.linalg 2>&1 | tail -3", "mem", 250),
+    # numpy test suites measured as CPU-bound on the M4 (-3% decode at k=1), not bandwidth-bound.
+    "test": ("cd /tmp && {PYBIN} -m pytest -q -p no:cacheprovider --pyargs numpy.linalg 2>&1 | tail -3", "cpu", 250),
     "build": (
         "cd /tmp && {PYBIN} -m pytest -q -p no:cacheprovider --pyargs numpy.linalg numpy.fft numpy.polynomial "
         "numpy.random numpy.ma 2>&1 | tail -3",
-        "mem",
+        "cpu",
         300,
     ),
     "cpu": ("{PYBIN} {WORK} cpu {n}", "cpu", 50),
@@ -97,6 +98,7 @@ class ProcessPool:
             "WORK": os.path.join(here, "..", "sandbox", "work.py"),
         }
         self.env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+        self.nice = int(os.environ.get("AGENTSCHED_NICE", "0"))
 
     async def start(self) -> None:
         pass
@@ -107,6 +109,8 @@ class ProcessPool:
     async def exec(self, i: int, cmd: str) -> tuple[float, int]:
         cmd = cmd.format(**self.vars)
         argv = ["sh", "-c", cmd]
+        if self.nice:
+            argv = ["nice", "-n", str(self.nice)] + argv  # yield to other users on shared hosts
         if self.cpus:
             argv = ["taskset", "-c", self.cpus] + argv
         t0 = time.perf_counter()

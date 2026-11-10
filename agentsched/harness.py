@@ -28,6 +28,7 @@ import math
 import os
 import random
 import re
+import sys
 import threading
 import time
 from dataclasses import asdict, dataclass, field
@@ -60,6 +61,7 @@ class Config:
     model: str = ""  # served model name (vllm)
     sandbox: str = "docker"  # docker | process
     tool_cpus: str = ""  # cpu list for process sandboxes, e.g. "0-15"
+    unified_memory: bool = sys.platform == "darwin"  # CPU and GPU share DRAM bandwidth
     cores: int = field(default_factory=lambda: os.cpu_count() or 8)
     out: str = "results/run"
 
@@ -127,7 +129,7 @@ class ToolDispatcher:
         else:
             self.limit = max(1, cfg.cores - cfg.reserve_cores)
         self.sjf = p == "joint"
-        self.gate_mem = p == "joint"
+        self.gate_mem = p == "joint" and cfg.unified_memory
         self.running = 0
         self.mem_running = 0
         self.heap: list = []
