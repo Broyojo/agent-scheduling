@@ -30,12 +30,17 @@ def _load(path):
     return json.load(open(path)) if os.path.exists(path) else None
 
 
-def ncpus(spec: str) -> int:
-    n = 0
+def ncpus(spec: str, smt_mod: int = 0) -> int:
+    """Physical cores in a cpu list. smt_mod: hyperthread siblings are (i, i + smt_mod)."""
+    cpus = set()
     for part in filter(None, (spec or "").split(",")):
         lo, _, hi = part.partition("-")
-        n += int(hi or lo) - int(lo) + 1
-    return n
+        cpus.update(range(int(lo), int(hi or lo) + 1))
+    return len({c % smt_mod for c in cpus}) if smt_mod else len(cpus)
+
+
+# Hyperthread sibling numbering per host (checked via /sys/.../thread_siblings_list).
+SMT_MOD = {"pc4090": 8, "a5000": 64}
 
 
 def amax_from(res: str, sub: str) -> tuple[float | None, float | None, str]:
@@ -66,7 +71,7 @@ def knee(res: str, sub: str) -> dict | None:
         return None
     best = {}
     for r in rows:
-        c = ncpus(r["tool_cpus"])
+        c = ncpus(r["tool_cpus"], SMT_MOD.get(sub, 0))
         best[c] = max(best.get(c, 0), r["steps_per_min"])
     top = max(best.values())
     k = min(c for c, v in best.items() if v >= 0.9 * top)
@@ -160,7 +165,7 @@ def sweep_points(res: str, sub: str) -> list[dict]:
         if "invalid" in f or "short" in f or "oversub" in f:
             continue
         for r in json.load(open(f)):
-            c = ncpus(r.get("tool_cpus")) or (9 if sub == "m4" else None)  # M4: Docker VM, 10 cores, 1 reserved
+            c = ncpus(r.get("tool_cpus"), SMT_MOD.get(sub, 0)) or (9 if sub == "m4" else None)  # M4: Docker VM, 10 cores, 1 reserved
             run = os.path.join(os.path.dirname(f), f"{r['policy']}_n{r['n_agents']}" + (f"_c{r['tool_cpus'].replace(',', '+')}" if r.get("tool_cpus") else "") + ".json")
             x, xw = r["steps_per_min"] / 60, None
             if tb and os.path.exists(run) and r.get("mix", "coding") == "coding":

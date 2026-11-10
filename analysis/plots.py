@@ -201,6 +201,47 @@ def provisioning(sim_json: str, out: str, extra: dict[str, float] | None = None)
     _save(fig, out, "provisioning")
 
 
+def policy_bars(scenarios: list[tuple[str, list[str], dict]], out: str, name: str = "policy_bars"):
+    """Throughput per policy relative to naive, one group per scenario.
+
+    scenarios: (label, [summary.json paths to average over], match-dict on summary rows)
+    """
+    import statistics
+
+    groups = []
+    for label, paths, match in scenarios:
+        rows = []
+        for pth in paths:
+            if os.path.exists(pth):
+                rows += [r for r in json.load(open(pth)) if all(r.get(k) == v for k, v in match.items())]
+        vals = {}
+        for r in rows:
+            if r["steps_per_min"] > 0:
+                vals.setdefault(r["policy"], []).append(r["steps_per_min"])
+        if "naive" in vals and "joint" in vals:
+            base = statistics.mean(vals["naive"])
+            groups.append((label, {k: statistics.mean(v) / base for k, v in vals.items()}))
+    if not groups:
+        return
+    pols = [p for p in ("naive", "static_cap", "kv_aimd", "joint") if any(p in g for _, g in groups)]
+    fig, ax = plt.subplots(figsize=(9, 0.95 * len(groups) * len(pols) / 2 + 1.2))
+    h = 0.8 / len(pols)
+    for gi, (label, g) in enumerate(groups):
+        for pi, pol in enumerate(pols):
+            if pol in g:
+                y = gi + (pi - (len(pols) - 1) / 2) * h
+                ax.barh(y, g[pol], height=h * 0.9, color=POLICY_COLOR[pol], label=POLICY_LABEL[pol] if gi == 0 else None)
+                ax.text(g[pol], y, f" {g[pol]:.2f}x", va="center", fontsize=12, color=INK)
+    ax.set_yticks(range(len(groups)))
+    ax.set_yticklabels([g[0] for g in groups])
+    ax.axvline(1, color=INK2, lw=1, ls="--")
+    ax.invert_yaxis()
+    ax.set_xlabel("agent steps / min, relative to naive")
+    ax.grid(axis="y", visible=False)
+    ax.legend(frameon=False, loc="lower right", fontsize=12)
+    _save(fig, out, name)
+
+
 def main():
     res = sys.argv[1] if len(sys.argv) > 1 else "results"
     out = sys.argv[2] if len(sys.argv) > 2 else "figures"
@@ -220,6 +261,18 @@ def main():
     ratio(f"{res}/a5000/sweep_ratio/summary.json", out, "a5000_ratio", "A5000: sandbox cores per GPU")
     sweep(f"{res}/a100/sweep_coloc/summary.json", out, "a100_coloc", "A100: sandboxes share vLLM's cores")
     ratio(f"{res}/a100/sweep_ratio/summary.json", out, "a100_ratio", "A100: how many sandbox cores does a GPU need?")
+    policy_bars(
+        [
+            ("M4, memory-heavy tools\n8 agents", [f"{res}/m4/sweep_membw_long_s0/summary.json", f"{res}/m4/sweep_membw_long_s1/summary.json"], {"n_agents": 8}),
+            ("M4, memory-heavy tools\n16 agents", [f"{res}/m4/sweep_membw_long_s0/summary.json", f"{res}/m4/sweep_membw_long_s1/summary.json"], {"n_agents": 16}),
+            ("4090, 1 sandbox core\n24 agents", [f"{res}/pc4090/sweep_ratio/summary.json"], {"tool_cpus": "1,9"}),
+            ("4090, tools share\nvLLM's cores", [f"{res}/pc4090/sweep_coloc/summary.json"], {}),
+            ("A100, 8 sandbox cores\n16 agents", [f"{res}/a100/sweep_ratio/summary.json"], {"tool_cpus": "4-11"}),
+            ("A100, 8 sandbox cores\n128 agents (oversubscribed)", [f"{res}/a100/sweep_ratio_n128_oversub/summary.json"], {"tool_cpus": "4-11"}),
+            ("A100, tools share\nvLLM's cores", [f"{res}/a100/sweep_coloc/summary.json"], {}),
+        ],
+        out,
+    )
     sim_ratio(f"{res}/sim.json", out, {"A100 disaggregated": f"{res}/a100/sweep_ratio/summary.json"})
     provisioning(f"{res}/sim.json", out)
     for f in sorted(glob.glob(f"{res}/*/sweep_*/naive_n16*.json"))[:2] + sorted(glob.glob(f"{res}/*/sweep_*/joint_n16*.json"))[:2]:

@@ -8,4 +8,4 @@ export PATH=/opt/homebrew/bin:/usr/local/bin:$PATH
 pkill -f "llama-server.*--port 8080" 2>/dev/null || true
 sleep 1
 exec llama-server -m "$MODEL" -ngl 99 -fa on -np "$NP" -c $((NP * CTX)) \
-  -ctk q8_0 -ctv q8_0 --metrics --slots --port 8080 --host 127.0.0.1 --no-webui
+  -ctk q8_0 -ctv q8_0 --cache-ram 0 --metrics --slots --port 8080 --host 127.0.0.1 --no-webui
