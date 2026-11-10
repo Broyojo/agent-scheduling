@@ -102,11 +102,11 @@
         <path d="M355 60 L440 60" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
         <path d="M445 105 L362 105" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
         <text x="20" y="205" font-size="28" font-weight="700" fill="#0b0b0b">1 agent</text>
-        <text x="20" y="237" font-size="22" fill="#52514e">each side idles</text>
+        <text x="20" y="237" font-size="26" fill="#52514e">each side idles</text>
         <rect x="200" y="180" width="150" height="30" fill="#2a78d6"/><rect x="350" y="214" width="110" height="30" fill="#eb6834"/>
         <rect x="460" y="180" width="130" height="30" fill="#2a78d6"/><rect x="590" y="214" width="190" height="30" fill="#eb6834"/>
         <text x="20" y="320" font-size="28" font-weight="700" fill="#0b0b0b">N agents</text>
-        <text x="20" y="352" font-size="22" fill="#52514e">overlap: if scheduled</text>
+        <text x="20" y="352" font-size="26" fill="#52514e">overlap if scheduled</text>
         <rect x="200" y="290" width="150" height="30" fill="#2a78d6"/><rect x="350" y="290" width="130" height="30" fill="#2a78d6" opacity=".75"/><rect x="480" y="290" width="150" height="30" fill="#2a78d6"/><rect x="630" y="290" width="150" height="30" fill="#2a78d6" opacity=".75"/>
         <rect x="200" y="324" width="100" height="30" fill="#eb6834" opacity=".75"/><rect x="350" y="324" width="110" height="30" fill="#eb6834"/><rect x="480" y="324" width="140" height="30" fill="#eb6834" opacity=".75"/><rect x="630" y="324" width="150" height="30" fill="#eb6834"/>
         <text x="200" y="420" font-size="24" fill="#52514e">time →</text>
@@ -116,28 +116,29 @@
     </div>
     <div class="card stat">
       <div class="big">60%</div>
-      <p>of coding-agent time is spent in tools<br><span class="src">4.3K Claude Code/Codex sessions, TraceLab 2606.30560</span></p>
+      <p>of coding-agent time is in tools<br><span class="src">TraceLab, 4.3K Claude Code / Codex sessions</span></p>
     </div>
     <div class="card stat">
       <div class="big gpu">0</div>
-      <p>of 12 serving engines &amp; RL frameworks we checked look at CPU load. All admit on <b>GPU KV-cache</b>; sandbox caps are hand-set.</p>
+      <p>of 12 engines &amp; RL frameworks we checked look at CPU load</p>
     </div>
     
     <div class="card note">
-      <b>Closest work.</b> GPU-side KV policies for tool calls (InferCept, Continuum); CPU-aware agent serving on one datacenter node (MARS, CPU-centric agentic AI); laptop interference for retrieval (PhaseGate); disaggregated sandboxes (DeepSeek DSec). <b>New here:</b> one model across deployments, sizing rule, measured on 4 platforms.
+      <b>Prior work</b> tunes the GPU side during tool calls (InferCept, Continuum) or one platform (MARS, PhaseGate, DeepSeek DSec). <b>New:</b> one model across deployments + a sizing rule, measured on 4 platforms.
     </div>
+    <div class="thesis">Agent tools sit on the GPU's critical path. Schedule them by their <em>effect on GPU idle time</em>.</div>
   </section>
 
   <!-- ============ 2. APPROACH ============ -->
   <section>
     <h2>Approach &amp; sizing</h2>
     
-    <div class="thesis">Agent tools sit on the GPU's critical path. Schedule them by their <em>effect on GPU idle time</em>.</div>
+    
     
     <div class="card">
       <h3>The joint scheduler</h3>
       <svg viewBox="0 0 800 300" width="100%">
-        <g font-size="25">
+        <g font-size="27">
           <text x="20" y="30" font-weight="700" fill="#52514e">signals</text>
           <rect x="20" y="45" width="300" height="60" rx="12" fill="#dbe8f8"/><text x="40" y="84">GPU idle fraction</text>
           <rect x="20" y="120" width="300" height="60" rx="12" fill="#fde3d8"/><text x="40" y="159">tool queueing delay</text>
@@ -201,11 +202,11 @@
           <rect x="695" y="45" width="80" height="150" rx="10" fill="#eb6834"/><text x="735" y="130" fill="#fff" font-weight="700">CPU</text>
           <path d="M660 120 L680 120" stroke="#52514e" stroke-width="4" stroke-dasharray="6 4"/>
           <text x="130" y="265" font-weight="700" fill="#0b0b0b">Laptop</text>
-          <text x="130" y="300" font-size="22" fill="#52514e">bandwidth + cores</text>
+          <text x="130" y="300" font-size="26" fill="#52514e">bandwidth + cores</text>
           <text x="400" y="265" font-weight="700" fill="#0b0b0b">GPU server</text>
-          <text x="400" y="300" font-size="22" fill="#52514e">cores</text>
+          <text x="400" y="300" font-size="26" fill="#52514e">cores</text>
           <text x="670" y="265" font-weight="700" fill="#0b0b0b">Disaggregated</text>
-          <text x="670" y="300" font-size="22" fill="#52514e">critical path only</text>
+          <text x="670" y="300" font-size="26" fill="#52514e">critical path only</text>
         </g>
       </svg>
     </div>

@@ -189,10 +189,10 @@ def roofline(res="results", out="figures"):
 
     prov = {r["platform"]: r for r in json.load(open(f"{out}/provision.json"))}
     marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^"}
-    fig, ax = plt.subplots(figsize=(8.5, 5.6))
-    ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=2.5)
-    ax.annotate("CPU-bound:  X = cores / W", (0.012, 0.25), color=INK, fontsize=14)
-    ax.annotate("GPU-bound:  X = X_max", (1.3, 1.25), color=INK, fontsize=14)
+    fig, ax = plt.subplots(figsize=(6.2, 5.6))
+    ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=3)
+    ax.annotate("CPU-bound", (0.011, 0.4), color=INK, fontsize=19, fontweight="bold")
+    ax.annotate("GPU-bound", (2.0, 1.25), color=INK, fontsize=19, fontweight="bold")
     seen = set()
     for label, sub in PLATFORMS.items():
         p = prov.get(label)
@@ -203,21 +203,23 @@ def roofline(res="results", out="figures"):
                 continue
             key = (label, q["policy"])
             ax.plot(q["cores"] / p["cores_predicted"], q["xw"] / p["gpu_max_steps_per_s"], marker[label],
-                    color=POLICY_COLOR[q["policy"]], ms=9, mfc="none" if q["policy"] != "joint" else POLICY_COLOR["joint"],
-                    mew=2, alpha=0.9, label=None)
+                    color=POLICY_COLOR[q["policy"]], ms=12, mfc="none" if q["policy"] != "joint" else POLICY_COLOR["joint"],
+                    mew=2.5, alpha=0.9, label=None)
             seen.add(key)
     for label, m in marker.items():
-        if label in prov:
-            ax.plot([], [], m, color=INK2, mfc="none", mew=2, ms=9, label=label)
+        if any(k[0] == label for k in seen):
+            ax.plot([], [], m, color=INK2, mfc="none", mew=2.5, ms=12, label=label.replace("Apple ", "").replace("RTX ", ""))
     for pol in ("joint", "naive", "static_cap", "kv_aimd"):
-        ax.plot([], [], "o", color=POLICY_COLOR[pol], ms=9, label=pol.replace("_", " "))
+        if any(k[1] == pol for k in seen):
+            ax.plot([], [], "o", color=POLICY_COLOR[pol], ms=12, label={"static_cap": "fixed cap", "kv_aimd": "KV-only"}.get(pol, pol))
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xlim(0.01, 100)
     ax.set_ylim(0.005, 2)
-    ax.set_xlabel("sandbox cores / predicted knee (C*)")
-    ax.set_ylabel("work-weighted throughput / X_max")
-    ax.legend(frameon=False, loc="lower right", ncol=2, fontsize=12)
+    ax.set_xlabel("sandbox cores ÷ predicted need", fontsize=19)
+    ax.set_ylabel("throughput ÷ GPU capacity", fontsize=19)
+    ax.tick_params(labelsize=16)
+    ax.legend(frameon=False, loc="lower right", ncol=2, fontsize=15, handletextpad=0.2, columnspacing=0.8)
     _save(fig, out, "roofline")
 
 
