@@ -229,19 +229,21 @@ def policy_bars(scenarios: list[tuple[str, list[str], dict]], out: str, name: st
     if not groups:
         return
     pols = [p for p in ("naive", "static_cap", "kv_aimd", "joint") if any(p in g for _, g in groups)]
-    fig, ax = plt.subplots(figsize=(10, 0.62 * len(groups) * len(pols) / 2 + 1.4))
+    fig, ax = plt.subplots(figsize=(10, 0.55 * len(groups) * len(pols) / 2 + 1.3))
     h = 0.8 / len(pols)
     for gi, (label, g) in enumerate(groups):
         for pi, pol in enumerate(pols):
             if pol in g:
                 y = gi + (pi - (len(pols) - 1) / 2) * h
                 ax.barh(y, g[pol], height=h * 0.9, color=POLICY_COLOR[pol])
-                ax.text(g[pol], y, f" {g[pol]:.2f}x", va="center", fontsize=12, color=INK)
+                ax.text(g[pol] + 0.015, y, f"{g[pol]:.2f}x", va="center", fontsize=14, color=INK,
+                        bbox=dict(facecolor=SURF, edgecolor="none", pad=0.5))
     ax.set_yticks(range(len(groups)))
     ax.set_yticklabels([g[0] for g in groups])
     ax.axvline(1, color=INK2, lw=1, ls="--")
     ax.invert_yaxis()
     ax.set_xlabel("agent steps / min, relative to naive")
+    ax.set_xlim(0, max(max(g.values()) for _, g in groups) * 1.15)
     ax.grid(axis="y", visible=False)
     from matplotlib.patches import Patch
 

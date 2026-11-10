@@ -91,27 +91,24 @@
   <section>
     <h2>Agents need both</h2>
     <div class="card">
-      <svg viewBox="0 0 800 470" width="100%">
-        <defs><marker id="ah" markerWidth="10" markerHeight="10" refX="6" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0b0b0b"/></marker></defs>
+      <svg viewBox="0 0 800 460" width="100%">
+        <defs><marker id="ah" markerUnits="userSpaceOnUse" markerWidth="22" markerHeight="22" refX="20" refY="11" orient="auto"><path d="M0,0 L22,11 L0,22 z" fill="#0b0b0b"/></marker></defs>
         <rect x="20" y="20" width="330" height="120" rx="20" fill="#2a78d6"/>
         <text x="185" y="75" fill="#fff" font-size="42" font-weight="700" text-anchor="middle">GPU: think</text>
         <text x="185" y="118" fill="#dbe8f8" font-size="26" text-anchor="middle">generate next action</text>
         <rect x="450" y="20" width="330" height="120" rx="20" fill="#eb6834"/>
         <text x="615" y="75" fill="#fff" font-size="42" font-weight="700" text-anchor="middle">CPU: act</text>
         <text x="615" y="118" fill="#fde3d8" font-size="26" text-anchor="middle">tests · bash · docker</text>
-        <path d="M355 60 L440 60" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
-        <path d="M445 105 L362 105" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
-        <text x="20" y="205" font-size="28" font-weight="700" fill="#0b0b0b">1 agent</text>
-        <text x="20" y="237" font-size="26" fill="#52514e">each side idles</text>
-        <rect x="200" y="180" width="150" height="30" fill="#2a78d6"/><rect x="350" y="214" width="110" height="30" fill="#eb6834"/>
-        <rect x="460" y="180" width="130" height="30" fill="#2a78d6"/><rect x="590" y="214" width="190" height="30" fill="#eb6834"/>
-        <text x="20" y="320" font-size="28" font-weight="700" fill="#0b0b0b">N agents</text>
-        <text x="20" y="352" font-size="26" fill="#52514e">overlap if scheduled</text>
-        <rect x="200" y="290" width="150" height="30" fill="#2a78d6"/><rect x="350" y="290" width="130" height="30" fill="#2a78d6" opacity=".75"/><rect x="480" y="290" width="150" height="30" fill="#2a78d6"/><rect x="630" y="290" width="150" height="30" fill="#2a78d6" opacity=".75"/>
-        <rect x="200" y="324" width="100" height="30" fill="#eb6834" opacity=".75"/><rect x="350" y="324" width="110" height="30" fill="#eb6834"/><rect x="480" y="324" width="140" height="30" fill="#eb6834" opacity=".75"/><rect x="630" y="324" width="150" height="30" fill="#eb6834"/>
-        <text x="200" y="420" font-size="24" fill="#52514e">time →</text>
-        <rect x="430" y="400" width="26" height="26" fill="#2a78d6"/><text x="464" y="422" font-size="24" fill="#52514e">GPU</text>
-        <rect x="540" y="400" width="26" height="26" fill="#eb6834"/><text x="574" y="422" font-size="24" fill="#52514e">CPU</text>
+        <path d="M358 60 L444 60" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+        <path d="M442 105 L356 105" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+        <text x="20" y="190" font-size="28" fill="#0b0b0b"><tspan font-weight="700">1 agent</tspan><tspan fill="#52514e"> &#8212; each side idles</tspan></text>
+        <rect x="20" y="202" width="197" height="30" fill="#2a78d6"/><rect x="217" y="236" width="144" height="30" fill="#eb6834"/><rect x="361" y="202" width="170" height="30" fill="#2a78d6"/><rect x="531" y="236" width="249" height="30" fill="#eb6834"/>
+        <text x="20" y="315" font-size="28" fill="#0b0b0b"><tspan font-weight="700">N agents</tspan><tspan fill="#52514e"> &#8212; overlap, if scheduled</tspan></text>
+        <rect x="20" y="327" width="197" height="30" fill="#2a78d6"/><rect x="217" y="327" width="170" height="30" fill="#2a78d6" opacity=".75"/><rect x="387" y="327" width="197" height="30" fill="#2a78d6"/><rect x="583" y="327" width="197" height="30" fill="#2a78d6" opacity=".75"/>
+        <rect x="20" y="361" width="131" height="30" fill="#eb6834" opacity=".75"/><rect x="217" y="361" width="144" height="30" fill="#eb6834"/><rect x="387" y="361" width="183" height="30" fill="#eb6834" opacity=".75"/><rect x="583" y="361" width="197" height="30" fill="#eb6834"/>
+        <text x="20" y="440" font-size="24" fill="#52514e">time &#8594;</text>
+        <rect x="430" y="420" width="26" height="26" fill="#2a78d6"/><text x="464" y="442" font-size="24" fill="#52514e">GPU</text>
+        <rect x="540" y="420" width="26" height="26" fill="#eb6834"/><text x="574" y="442" font-size="24" fill="#52514e">CPU</text>
       </svg>
     </div>
     <div class="card stat">
@@ -143,7 +140,7 @@
           <rect x="20" y="45" width="300" height="60" rx="12" fill="#dbe8f8"/><text x="40" y="84">GPU idle fraction</text>
           <rect x="20" y="120" width="300" height="60" rx="12" fill="#fde3d8"/><text x="40" y="159">tool queueing delay</text>
           <rect x="20" y="195" width="300" height="60" rx="12" fill="#f3e6c8"/><text x="40" y="234">GPU decoding now?</text>
-          <path d="M330 150 L430 150" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
+          <path d="M330 150 L432 150" stroke="#0b0b0b" stroke-width="6" marker-end="url(#ah)"/>
           <text x="460" y="30" font-weight="700" fill="#52514e">actions</text>
           <rect x="440" y="45" width="350" height="60" rx="12" fill="#2a78d6"/><text x="458" y="84" fill="#fff">admit ± agents</text>
           <rect x="440" y="120" width="350" height="60" rx="12" fill="#eb6834"/><text x="458" y="159" fill="#fff">run shortest tool first</text>

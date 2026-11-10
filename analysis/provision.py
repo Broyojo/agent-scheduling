@@ -189,10 +189,10 @@ def roofline(res="results", out="figures"):
 
     prov = {r["platform"]: r for r in json.load(open(f"{out}/provision.json"))}
     marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^"}
-    fig, ax = plt.subplots(figsize=(6.2, 5.6))
+    fig, ax = plt.subplots(figsize=(6.2, 6.6))
     ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=3)
     ax.annotate("CPU-bound", (0.011, 0.4), color=INK, fontsize=19, fontweight="bold")
-    ax.annotate("GPU-bound", (2.0, 1.25), color=INK, fontsize=19, fontweight="bold")
+    ax.annotate("GPU-\nbound", (26, 0.42), color=INK, fontsize=19, fontweight="bold")
     seen = set()
     for label, sub in PLATFORMS.items():
         p = prov.get(label)
