@@ -95,7 +95,7 @@ def main():
     p.add_argument("--model", default="")
     p.add_argument("--sandbox", default="docker")
     p.add_argument("--tool-cpus", default="")
-    p.add_argument("--tools", default="cpu:60,membw:110,test")
+    p.add_argument("--tools", default="cpu:60,membw:440,test")
     p.add_argument("--ks", default="0,1,2,4,8")
     p.add_argument("--bs", default="1,4")
     p.add_argument("--reps", type=int, default=2)
@@ -105,7 +105,7 @@ def main():
     p = sub.add_parser("toolbase")
     p.add_argument("--sandbox", default="docker")
     p.add_argument("--tool-cpus", default="")
-    p.add_argument("--tools", default=",".join(k for k in TOOLS if k not in ("cpu", "membw")) + ",cpu:60,membw:110")
+    p.add_argument("--tools", default=",".join(k for k in TOOLS if k not in ("cpu", "membw")) + ",cpu:60,membw:440")
     p.add_argument("--reps", type=int, default=5)
     p.add_argument("--out", default="results/toolbase.json")
 

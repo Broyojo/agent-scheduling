@@ -9,10 +9,10 @@ if mode == "cpu":
         x += i * i % 7
     print(x)
 elif mode == "membw":
-    # Streaming copies over 2x256 MB arrays: bound by memory bandwidth.
+    # Streaming copies over 2x64 MB arrays (far larger than any cache): bound by memory bandwidth.
     import numpy as np
 
-    a = np.ones(32 * 1024 * 1024)
+    a = np.ones(8 * 1024 * 1024)
     b = np.empty_like(a)
     for _ in range(n):
         np.copyto(b, a)

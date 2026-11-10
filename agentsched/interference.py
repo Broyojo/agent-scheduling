@@ -24,8 +24,11 @@ VOCAB = (1000, 60000)
 
 async def bg_loop(pool, i: int, cmd: str, stop: asyncio.Event, durs: list, tag: dict):
     while not stop.is_set():
+        start_phase = tag["phase"]
         d, _ = await pool.exec(i, cmd)
-        durs.append((tag["phase"], d))
+        # Only runs that started and finished in the same phase count.
+        if tag["phase"] == start_phase:
+            durs.append((start_phase, d))
 
 
 async def decode(client, cfg: Config, B: int, n: int, slot0: int, rng) -> list[float]:
@@ -60,7 +63,12 @@ async def point(cfg: Config, spec: str, k: int, Bs: list[int], reps: int, tool_s
         # Tool time with no LLM running.
         if k:
             tag["phase"] = "alone"
-            await asyncio.sleep(tool_secs)
+            t0 = time.perf_counter()
+            # Run until every worker has finished at least two runs (bounded).
+            while time.perf_counter() - t0 < max(tool_secs, 120):
+                await asyncio.sleep(1)
+                if time.perf_counter() - t0 >= tool_secs and sum(p == "alone" for p, _ in durs) >= 2 * k:
+                    break
         # GPU throughput while the tools run.
         tag["phase"] = "with_llm"
         for B in Bs:
@@ -70,6 +78,9 @@ async def point(cfg: Config, spec: str, k: int, Bs: list[int], reps: int, tool_s
             res[f"decode_B{B}"] = sum(vals) / len(vals)
         pf = [await prefill(client, cfg, 2048, 0, rng) for _ in range(reps)]
         res["prefill"] = sum(pf) / len(pf)
+        # Keep the LLM busy until the tools have also completed runs under load.
+        while k and sum(p == "with_llm" for p, _ in durs) < k:
+            await decode(client, cfg, max(Bs), 192, 0, rng)
         stop.set()
         await asyncio.gather(*bg, return_exceptions=True)
     if k:

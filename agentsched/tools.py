@@ -36,7 +36,7 @@ MIXES: dict[str, list[tuple[str, float]]] = {
     # Coding-agent-like: mostly short reads and greps, sometimes tests or a build (heavy tail).
     "coding": [("read", 0.30), ("grep", 0.25), ("compile", 0.15), ("test", 0.25), ("build", 0.05)],
     "cpu": [("cpu:60", 1.0)],
-    "membw": [("membw:110", 1.0)],
+    "membw": [("membw:440", 1.0)],
     "light": [("read", 0.5), ("grep", 0.5)],
 }
 
