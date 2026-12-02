@@ -76,5 +76,14 @@
    ]
   ],
   "max_cores_tested": 64
+ },
+ {
+  "platform": "GH200",
+  "amax_tok_s": 9752.148790085437,
+  "amax_source": "batch scan",
+  "prefill_tok_s": 34610.487209475716,
+  "gpu_max_steps_per_s": 24.417584995664317,
+  "cpu_s_per_step": 4.307663206651341,
+  "cores_predicted": 105.18273248110502
  }
 ]

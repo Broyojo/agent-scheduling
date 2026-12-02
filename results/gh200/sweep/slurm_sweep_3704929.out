@@ -1,0 +1,263 @@
++ cd /projects/bfcv/dandrews2/mp3
++ module load python/vllm/0.33.0
++ '[' -z '' ']'
++ case "$-" in
++ __lmod_sh_dbg=x
++ '[' -n x ']'
++ set +x
+Shell debugging temporarily silenced: export LMOD_SH_DBG_ON=1 for Lmod's output
+vLLM 0.33.0 for DeltaAI (CUDA 13, Python 3.12)
+Includes: torch 2.14.0, transformers, flashinfer, ray 2.60.0, mpi4py (Cray
+          MPICH), openai client, jupyter, scipy
+
+Multi-node tensor parallel: one rank per GPU launched through srun, with a
+  tensor-parallel size that divides the model's attention-head count.
+    srun --nodes=2 --ntasks-per-node=4 python your_script.py
+  In code: LLM(..., distributed_executor_backend="external_launcher"), with
+  RANK, LOCAL_RANK, WORLD_SIZE, MASTER_ADDR and MASTER_PORT exported per rank.
+  Launch through srun, never from the bare sbatch script body: a batch-body
+  launch has no Slingshot network credentials.
+
+This module sets:
+  VLLM_ALLREDUCE_USE_SYMM_MEM=0 vLLM's symmetric-memory all-reduce deadlocks
+    multi-node tensor-parallel jobs silently (GPUs idle, no error, until the
+    time limit). It wins nothing here: GH200 quad boards have no NVSwitch
+    multicast, so vLLM disables the path single-node anyway.
+  GLOO_SOCKET_IFNAME=hsn0 node hostnames resolve to link-local IPv6, which
+    does not route between nodes, so gloo rendezvous times out without it.
+
+Single-request decode across nodes runs about 20% slower than the fabric's raw
+  speed, because the default nccl-ofi-plugin settings send small messages by
+  rendezvous. Keep them: without them NCCL collectives across nodes silently
+  return wrong results.
+
+Put the code that creates LLM() under `if __name__ == "__main__":`. vLLM
+  starts its engine processes with the spawn method in this environment, which
+  re-imports your script; without the guard, startup stops with "An attempt has
+  been made to start a new process before the current process has finished its
+  bootstrapping phase".
+
+Model and compile caches default to your home directory, which has a small
+  quota. Redirect them:
+    export HF_HOME=/work/nvme/<alloc>/<user>/hf
+    export VLLM_CACHE_ROOT=/work/nvme/<alloc>/<user>/vllm-cache
+    export FLASHINFER_WORKSPACE_BASE=/work/nvme/<alloc>/<user>/flashinfer
+  FlashInfer compiles its kernels on first use, about 4 minutes, then reuses
+them.
+
+This module sets CC and CXX to gcc-native and removes the default cudatoolkit's
+  headers from CPATH (FlashInfer needs both). To build MPI code against Cray
+  MPICH in this environment, use the cc and CC wrappers by name.
+
+For documentation and examples:
+  https://docs.ncsa.illinois.edu/systems/deltaai/
+
+Run setup-kernel prior to launching OOD job.
+
+Quick start (on a compute node):
+  module load python/vllm/0.33.0
+  conda activate base
+  python -c "import vllm; print(vllm.__version__)"
+
+Shell debugging restarted
++ unset __lmod_sh_dbg
++ return 0
++ export PYTHONPATH=/projects/bfcv/dandrews2/mp3/pydeps:/projects/bfcv/dandrews2/mp3
++ PYTHONPATH=/projects/bfcv/dandrews2/mp3/pydeps:/projects/bfcv/dandrews2/mp3
++ export HF_HOME=/work/hdd/bfcv/dandrews2/.hf HF_HUB_OFFLINE=1
++ HF_HOME=/work/hdd/bfcv/dandrews2/.hf
++ HF_HUB_OFFLINE=1
++ export TMPDIR=/work/hdd/bfcv/dandrews2/tmp
++ TMPDIR=/work/hdd/bfcv/dandrews2/tmp
++ MODEL=Qwen/Qwen3.5-4B
++ PORT=24929
++ unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY
++ export 'NO_PROXY=*' 'no_proxy=*'
++ NO_PROXY='*'
++ no_proxy='*'
++ env
++ grep -i proxy
+no_proxy=*
+NO_PROXY=*
++ LOCAL=/tmp/mp3_3704929
++ mkdir -p /tmp/mp3_3704929
+++ python3 -c 'import sysconfig; print(sysconfig.get_paths()['\''stdlib'\''])'
++ SRC=/sw/user/python/miniforge3-vllm-0.33.0/lib/python3.12
++ rsync -a --exclude site-packages --exclude __pycache__ /sw/user/python/miniforge3-vllm-0.33.0/lib/python3.12/ /tmp/mp3_3704929/stdlib/
++ export AGENTSCHED_STDLIB=/tmp/mp3_3704929/stdlib
++ AGENTSCHED_STDLIB=/tmp/mp3_3704929/stdlib
++ du -sh /tmp/mp3_3704929/stdlib
+26M	/tmp/mp3_3704929/stdlib
++ df -h /tmp/mp3_3704929
++ tail -1
+/dev/nvme0n1    3.5T   69G  3.5T   2% /tmp
++ MODE=sweep
++ OUT=results/gh200/sweep
++ mkdir -p results/gh200/sweep logs
+++ python3 -c 'import os; print('\'' '\''.join(map(str, sorted(os.sched_getaffinity(0)))))'
++ ALLOWED='144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215'
++ read -ra C
++ '[' 72 -ge 72 ']'
++ echo 'allowed 72 cores: 144..215'
+allowed 72 cores: 144..215
+++ join 144 145 146 147
+++ local IFS=,
+++ echo 144,145,146,147
++ HARN=144,145,146,147
+++ join 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215
+++ local IFS=,
+++ echo 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215
++ TOOLS=168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215
++ nvidia-smi --query-gpu=name,memory.total --format=csv
+name, memory.total [MiB]
+NVIDIA GH200 120GB, 97871 MiB
++ lscpu
++ grep -E 'Model name|NUMA node'
+Model name:                              Neoverse-V2
+NUMA node(s):                            36
+NUMA node0 CPU(s):                       0-71
+NUMA node1 CPU(s):                       72-143
+NUMA node2 CPU(s):                       144-215
+NUMA node3 CPU(s):                       216-287
+NUMA node4 CPU(s):                       
+NUMA node5 CPU(s):                       
+NUMA node6 CPU(s):                       
+NUMA node7 CPU(s):                       
+NUMA node8 CPU(s):                       
+NUMA node9 CPU(s):                       
+NUMA node10 CPU(s):                      
+NUMA node11 CPU(s):                      
+NUMA node12 CPU(s):                      
+NUMA node13 CPU(s):                      
+NUMA node14 CPU(s):                      
+NUMA node15 CPU(s):                      
+NUMA node16 CPU(s):                      
+NUMA node17 CPU(s):                      
+NUMA node18 CPU(s):                      
+NUMA node19 CPU(s):                      
+NUMA node20 CPU(s):                      
+NUMA node21 CPU(s):                      
+NUMA node22 CPU(s):                      
+NUMA node23 CPU(s):                      
+NUMA node24 CPU(s):                      
+NUMA node25 CPU(s):                      
+NUMA node26 CPU(s):                      
+NUMA node27 CPU(s):                      
+NUMA node28 CPU(s):                      
+NUMA node29 CPU(s):                      
+NUMA node30 CPU(s):                      
+NUMA node31 CPU(s):                      
+NUMA node32 CPU(s):                      
+NUMA node33 CPU(s):                      
+NUMA node34 CPU(s):                      
+NUMA node35 CPU(s):                      
++ R='taskset -c 144,145,146,147 python3 -m agentsched.run'
++ S='--server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120'
++ '[' sweep = sweep ']'
++ '[' -f results/gh200/sweep/toolbase.json ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run toolbase --sandbox process --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --reps 3 --out results/gh200/sweep/toolbase.json
+read {'cls': 'light', 'median': 0.01148894103243947, 'min': 0.01123829185962677, 'max': 0.01163623295724392}
+grep {'cls': 'light', 'median': 0.07766823493875563, 'min': 0.07763034803792834, 'max': 0.07816002704203129}
+compile {'cls': 'cpu', 'median': 0.33846350898966193, 'min': 0.32808298291638494, 'max': 0.557740522082895}
+test {'cls': 'cpu', 'median': 11.731892517069355, 'min': 11.46745747816749, 'max': 11.964424946112558}
+build {'cls': 'cpu', 'median': 26.02113619982265, 'min': 25.614785729907453, 'max': 26.407635980984196}
+cpu:60 {'cls': 'cpu', 'median': 6.98898202017881, 'min': 6.953120122896507, 'max': 7.035366615047678}
+membw:440 {'cls': 'mem', 'median': 2.6251552880275995, 'min': 2.45431349799037, 'max': 3.1123938439413905}
++ for N in 16 4 1 8 2
+++ join 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163
+++ local IFS=,
+++ echo 148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163
++ V=148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163
++ start_vllm 148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163 n16
++ VPID=2157517
++ set +x
++ taskset -c 148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 24929 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ '[' 16 = 16 ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run batchscan --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --bs 1,4,16,64,128 --n 256 --out results/gh200/sweep/batchscan.json
+{"B": 1, "per_stream": 255.88933449726693, "aggregate": 255.8262461365579}
+{"B": 4, "per_stream": 237.81379090261512, "aggregate": 949.4956012117264}
+{"B": 16, "per_stream": 203.34808754161602, "aggregate": 3241.368671735394}
+{"B": 64, "per_stream": 128.55340625893655, "aggregate": 8101.84024229967}
+{"B": 128, "per_stream": 79.91739177630662, "aggregate": 9752.148790085437}
++ taskset -c 144,145,146,147 python3 -m agentsched.run run --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 96 --policy naive --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --out results/gh200/sweep/vllm_n16
+{"policy": "naive", "n_agents": 96, "tool_cpus": "168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215", "mix": "coding", "steps": 3739, "steps_per_min": 623.1666666666666, "gen_tok_per_s": 2363.1555555555556, "gpu_busy": 1.0, "cpu_util": 16.852785515320335, "decode_tok_s_per_stream": 49.194007973203, "tool_time_mean": {"read": 0.01733568050510286, "test": 12.609898059124935, "grep": 0.10961728449207615, "compile": 0.4179030913682638, "build": 29.37761624747042}, "tool_wait_mean": 1.134710360490788e-05, "admit_wait_mean": 3.815734697698622e-06, "step_latency_mean": 9.273312113631151, "prompt_tokens_mean": 4079.998930195239}
++ stop_vllm
++ pkill -TERM -P 2157517
++ kill 2157517
++ wait 2157517
++ sleep 10
++ for N in 16 4 1 8 2
+++ join 148 149 150 151
+++ local IFS=,
+++ echo 148,149,150,151
++ V=148,149,150,151
++ start_vllm 148,149,150,151 n4
++ VPID=2216361
++ set +x
++ taskset -c 148,149,150,151 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 24929 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ '[' 4 = 16 ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run run --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 96 --policy naive --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --out results/gh200/sweep/vllm_n4
+{"policy": "naive", "n_agents": 96, "tool_cpus": "168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215", "mix": "coding", "steps": 3690, "steps_per_min": 615.0, "gen_tok_per_s": 2334.866666666667, "gpu_busy": 1.0, "cpu_util": 16.537186629526463, "decode_tok_s_per_stream": 48.24705776233144, "tool_time_mean": {"read": 0.017234492837722375, "grep": 0.1092677091900872, "test": 12.566116930617552, "compile": 0.41163003628714795, "build": 29.304135350720163}, "tool_wait_mean": 1.1170312047994073e-05, "admit_wait_mean": 3.744905175979383e-06, "step_latency_mean": 9.369661472400216, "prompt_tokens_mean": 4077.5943089430893}
++ stop_vllm
++ pkill -TERM -P 2216361
++ kill 2216361
++ wait 2216361
++ sleep 10
++ for N in 16 4 1 8 2
+++ join 148
+++ local IFS=,
+++ echo 148
++ V=148
++ start_vllm 148 n1
++ VPID=2274422
++ set +x
++ taskset -c 148 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 24929 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ '[' 1 = 16 ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run run --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 96 --policy naive --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --out results/gh200/sweep/vllm_n1
+{"policy": "naive", "n_agents": 96, "tool_cpus": "168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215", "mix": "coding", "steps": 3613, "steps_per_min": 602.1666666666666, "gen_tok_per_s": 2282.5416666666665, "gpu_busy": 1.0, "cpu_util": 16.121309192200556, "decode_tok_s_per_stream": 45.78826487132843, "tool_time_mean": {"test": 12.512632227703739, "read": 0.01713199199127281, "grep": 0.10762385946457341, "compile": 0.40887846693858854, "build": 29.080933250967757}, "tool_wait_mean": 1.1533992844454608e-05, "admit_wait_mean": 3.758912577136316e-06, "step_latency_mean": 9.574986824928002, "prompt_tokens_mean": 4072.0622751176306}
++ stop_vllm
++ pkill -TERM -P 2274422
++ kill 2274422
++ wait 2274422
++ sleep 10
++ for N in 16 4 1 8 2
+++ join 148 149 150 151 152 153 154 155
+++ local IFS=,
+++ echo 148,149,150,151,152,153,154,155
++ V=148,149,150,151,152,153,154,155
++ start_vllm 148,149,150,151,152,153,154,155 n8
++ VPID=2332552
++ set +x
++ taskset -c 148,149,150,151,152,153,154,155 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 24929 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ '[' 8 = 16 ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run run --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 96 --policy naive --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --out results/gh200/sweep/vllm_n8
+{"policy": "naive", "n_agents": 96, "tool_cpus": "168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215", "mix": "coding", "steps": 3680, "steps_per_min": 613.3333333333334, "gen_tok_per_s": 2325.975, "gpu_busy": 1.0, "cpu_util": 16.4550139275766, "decode_tok_s_per_stream": 48.27397771836194, "tool_time_mean": {"read": 0.017991199730022344, "grep": 0.1109627286307187, "test": 12.68699691808395, "compile": 0.4164570005589042, "build": 29.546906214358067}, "tool_wait_mean": 1.1018557162732695e-05, "admit_wait_mean": 3.795041614110865e-06, "step_latency_mean": 9.384696315897632, "prompt_tokens_mean": 4075.0241847826087}
++ stop_vllm
++ pkill -TERM -P 2332552
++ kill 2332552
++ wait 2332552
++ sleep 10
++ for N in 16 4 1 8 2
+++ join 148 149
+++ local IFS=,
+++ echo 148,149
++ V=148,149
++ start_vllm 148,149 n2
++ VPID=2390686
++ set +x
++ taskset -c 148,149 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 24929 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ '[' 2 = 16 ']'
++ taskset -c 144,145,146,147 python3 -m agentsched.run run --server http://127.0.0.1:24929 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 96 --policy naive --tool-cpus 168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215 --out results/gh200/sweep/vllm_n2
+{"policy": "naive", "n_agents": 96, "tool_cpus": "168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,208,209,210,211,212,213,214,215", "mix": "coding", "steps": 3723, "steps_per_min": 620.5, "gen_tok_per_s": 2356.636111111111, "gpu_busy": 1.0, "cpu_util": 17.82200557103064, "decode_tok_s_per_stream": 49.63072679494998, "tool_time_mean": {"test": 12.743886146775036, "grep": 0.1123677466910381, "read": 0.017803760399702977, "compile": 0.41934635774567985, "build": 29.576677595364803}, "tool_wait_mean": 1.1183045681424914e-05, "admit_wait_mean": 3.7715493634107003e-06, "step_latency_mean": 9.289572489527629, "prompt_tokens_mean": 4076.150953532098}
++ stop_vllm
++ pkill -TERM -P 2390686
++ kill 2390686
++ wait 2390686
++ sleep 10
++ echo JOB_DONE
+JOB_DONE

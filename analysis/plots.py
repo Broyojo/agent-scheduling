@@ -4,6 +4,7 @@ from __future__ import annotations
 import glob
 import json
 import os
+import re
 import sys
 
 import matplotlib
@@ -13,15 +14,17 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 
 # Categorical slots from the reference palette (light surface); color follows the policy everywhere.
-POLICY_COLOR = {"joint": "#2a78d6", "naive": "#eb6834", "static_cap": "#1baf7a", "kv_aimd": "#eda100"}
+# Georgia Tech brand palette (brand.gatech.edu): Navy, Gold, Dark Gold, Campanile.
+POLICY_COLOR = {"joint": "#051E39", "naive": "#B39051", "static_cap": "#9C9A93", "kv_aimd": "#048A81"}
 POLICY_LABEL = {"joint": "joint (ours)", "naive": "naive", "static_cap": "static tool cap", "kv_aimd": "KV-only AIMD"}
-TOOL_COLOR = {"cpu": "#2a78d6", "membw": "#eb6834", "test": "#1baf7a"}
+TOOL_COLOR = {"cpu": "#051E39", "membw": "#B39051", "test": "#048A81"}
 TOOL_LABEL = {"cpu": "CPU-bound tool", "membw": "memory-bound tool", "test": "unit tests (numpy)"}
-INK, INK2, GRID, SURF = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
+INK, INK2, GRID, SURF = "#051E39", "#4B4F54", "#E6E3DA", "#FFFFFF"
 
 plt.rcParams.update(
     {
         "font.size": 17,
+        "font.family": ["Helvetica Neue", "Arial", "DejaVu Sans"],
         "axes.edgecolor": INK2,
         "axes.labelcolor": INK,
         "xtick.color": INK2,
@@ -51,7 +54,7 @@ def ncpus(spec: str) -> int:
 
 def _save(fig, out, name):
     os.makedirs(out, exist_ok=True)
-    for ext in ("png", "pdf"):
+    for ext in ("png", "pdf", "svg"):
         fig.savefig(os.path.join(out, f"{name}.{ext}"), dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("wrote", name)
@@ -217,39 +220,89 @@ def policy_bars(scenarios: list[tuple[str, list[str], dict]], out: str, name: st
     for label, paths, match in scenarios:
         rows = []
         for pth in paths:
-            if os.path.exists(pth):
-                rows += [r for r in json.load(open(pth)) if all(r.get(k) == v for k, v in match.items())]
+            for f in sorted(glob.glob(pth)):
+                d = json.load(open(f))
+                d = [dict(d["summary"], _seed=d["config"].get("seed"))] if isinstance(d, dict) else d  # run file or sweep summary
+                rows += [r for r in d if all(r.get(k) == v for k, v in match.items())]
         vals = {}
         for r in rows:
             if r["steps_per_min"] > 0:
                 vals.setdefault(r["policy"], []).append(r["steps_per_min"])
+        seeds = {r.get("_seed") for r in rows}
+        if None not in seeds and len(seeds) > 1:
+            # Paired by seed (same workload): ratio to naive within each seed, then mean and min-max.
+            nv = {r["_seed"]: r["steps_per_min"] for r in rows if r["policy"] == "naive"}
+            ratios = {}
+            for r in rows:
+                if r["_seed"] in nv:
+                    ratios.setdefault(r["policy"], []).append(r["steps_per_min"] / nv[r["_seed"]])
+            groups.append((label, {k: statistics.mean(v) for k, v in ratios.items()},
+                           {k: (min(v), max(v)) for k, v in ratios.items() if k != "naive"}))
+            continue
         if "naive" in vals and "joint" in vals:
             base = statistics.mean(vals["naive"])
-            groups.append((label, {k: statistics.mean(v) / base for k, v in vals.items()}))
+            groups.append((label, {k: statistics.mean(v) / base for k, v in vals.items()},
+                           {k: (min(v) / base, max(v) / base) for k, v in vals.items() if len(v) > 1}))
     if not groups:
         return
-    pols = [p for p in ("naive", "static_cap", "kv_aimd", "joint") if any(p in g for _, g in groups)]
-    fig, ax = plt.subplots(figsize=(10, 0.55 * len(groups) * len(pols) / 2 + 1.3))
+    pols = [p for p in ("naive", "static_cap", "kv_aimd", "joint") if any(p in g for _, g, _ in groups)]
+    fig, ax = plt.subplots(figsize=(9, 0.45 * len(groups) * len(pols) / 2 + 1.3))
     h = 0.8 / len(pols)
-    for gi, (label, g) in enumerate(groups):
+    for gi, (label, g, rng) in enumerate(groups):
         for pi, pol in enumerate(pols):
             if pol in g:
                 y = gi + (pi - (len(pols) - 1) / 2) * h
                 ax.barh(y, g[pol], height=h * 0.9, color=POLICY_COLOR[pol])
-                ax.text(g[pol] + 0.015, y, f"{g[pol]:.2f}x", va="center", fontsize=14, color=INK,
+                x_txt = g[pol]
+                if pol in rng:  # min-max over seeds
+                    lo, hi = rng[pol]
+                    ax.plot([lo, hi], [y, y], color=INK, lw=2, solid_capstyle="butt")
+                    ax.plot([lo, lo], [y - h * 0.25, y + h * 0.25], color=INK, lw=2)
+                    ax.plot([hi, hi], [y - h * 0.25, y + h * 0.25], color=INK, lw=2)
+                    x_txt = max(x_txt, hi)
+                ax.text(x_txt + 0.015, y, f"{g[pol]:.2f}x", va="center", fontsize=17, color=INK,
                         bbox=dict(facecolor=SURF, edgecolor="none", pad=0.5))
     ax.set_yticks(range(len(groups)))
-    ax.set_yticklabels([g[0] for g in groups])
+    ax.set_yticklabels([g[0] for g in groups], fontsize=18)
     ax.axvline(1, color=INK2, lw=1, ls="--")
     ax.invert_yaxis()
     ax.set_xlabel("agent steps / min, relative to naive")
-    ax.set_xlim(0, max(max(g.values()) for _, g in groups) * 1.15)
+    ax.set_xlim(0, max(max(list(g.values()) + [v[1] for v in r.values()]) for _, g, r in groups) * 1.15)
     ax.grid(axis="y", visible=False)
     from matplotlib.patches import Patch
 
     ax.legend(handles=[Patch(color=POLICY_COLOR[p], label=POLICY_LABEL[p]) for p in pols], frameon=False,
-              loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=len(pols), fontsize=13)
+              loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=len(pols), fontsize=17)
     _save(fig, out, name)
+
+
+def engine_cpu(gh_dir: str, a100_dir: str, out: str):
+    """Agent throughput vs cores given to the inference engine (sandbox cores fixed)."""
+    pts = []
+    for f in glob.glob(f"{gh_dir}/vllm_n*.json"):
+        sm = json.load(open(f))["summary"]
+        pts.append((int(re.search(r"vllm_n(\d+)", f).group(1)), sm["steps_per_min"], sm["decode_tok_s_per_stream"]))
+    if not pts:
+        return
+    pts.sort()
+    fig, ax = plt.subplots(figsize=(8, 5.2))
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    ax.plot(xs, ys, "o-", color=POLICY_COLOR["joint"], label="GH200 (48 sandbox cores)")
+    a = []
+    for n, f in ((4, "vllm_0-3.json"), (16, "vllm_76-91.json")):
+        if os.path.exists(f"{a100_dir}/{f}"):
+            a.append((n, json.load(open(f"{a100_dir}/{f}"))["summary"]["steps_per_min"]))
+    if a:
+        ax.plot([p[0] for p in a], [p[1] for p in a], "s--", color=POLICY_COLOR["naive"], label="A100 (64 sandbox cores)")
+    tb = f"{gh_dir}/toolbase.json"
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(sorted(set(xs + [p[0] for p in a])))
+    ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
+    ax.set_ylim(0, max(ys + [p[1] for p in a]) * 1.15)
+    ax.set_xlabel("CPU cores given to the inference engine")
+    ax.set_ylabel("agent steps / min")
+    ax.legend(frameon=False, loc="lower right", fontsize=14)
+    _save(fig, out, "engine_cpu")
 
 
 def main():
@@ -275,11 +328,12 @@ def main():
         [
             ("A100, 64 sandbox cores\n128 agents", [f"{res}/a100/sweep_ratio/summary.json"], {"tool_cpus": "4-67"}),
             ("A100, tools share\nvLLM's cores", [f"{res}/a100/sweep_coloc/summary.json"], {}),
+            ("GH200, tools share\nvLLM's cores (3 seeds)", [f"{res}/gh200/coloc/coloc_*_s*.json"], {}),
             ("4090, 1 sandbox core\n24 agents", [f"{res}/pc4090/sweep_ratio/summary.json"], {"tool_cpus": "1,9"}),
-            ("M4, memory-heavy tools\n8 agents", [f"{res}/m4/sweep_membw_long_s1/summary.json", f"{res}/m4/sweep_membw_long_s2/summary.json"], {"n_agents": 8}),
         ],
         out,
     )
+    engine_cpu(f"{res}/gh200/sweep", f"{res}/a100/engine_cpu", out)
     sim_ratio(f"{res}/sim.json", out, {"A100 disaggregated": f"{res}/a100/sweep_ratio/summary.json"})
     provisioning(f"{res}/sim.json", out)
     for f in sorted(glob.glob(f"{res}/*/sweep_*/naive_n16*.json"))[:2] + sorted(glob.glob(f"{res}/*/sweep_*/joint_n16*.json"))[:2]:

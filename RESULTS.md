@@ -7,7 +7,8 @@ _Written overnight, Nov 9–10, 2026, for review in the morning. All experiments
    - On unified memory (Apple M4) the route is DRAM bandwidth. One memory-heavy tool cuts decode speed by 27%; CPU-bound tools cost under 5%.
    - On discrete GPU servers the route is the inference engine's CPU cores. Tools that oversubscribe vLLM's cores cut decode by up to 81%.
    - Tools on separate cores leave decode untouched.
-2. **An "agent roofline" sizes the sandbox pool (solid at low core counts). A third ceiling, the inference engine's own CPU, appears at high throughput: 4 → 16 engine cores gave 2× agent throughput on the A100.** Throughput ≤ min(GPU capacity, cores / CPU-seconds per tool call), so **sandbox cores per GPU ≈ GPU steps/s × CPU-s per tool call** (Little's law).
+2. **An "agent roofline" sizes the sandbox pool (solid at low core counts; confirmed on a fifth platform, GH200, within 8%).** Throughput ≤ min(GPU capacity, cores / CPU-seconds per tool call), so **sandbox cores per GPU ≈ GPU steps/s × CPU-s per tool call** (Little's law).
+   - **Correction (Nov 30):** the "engine-CPU ceiling" (4 → 16 vLLM cores = 2× on the A100) did **not** reproduce on GH200 with vLLM 0.33: 1 engine core is within 3% of 16 cores, up to ~19 requests/s. The A100 result was a single pair of runs on a shared host and is withdrawn from the poster. See section 5.
    - Measured requirements: **M4 ≈ 0.6, RTX 4090 ≈ 73, A5000 ≈ 66, A100 ≈ 125** cores per GPU for our coding-agent tool mix.
    - Measured 4090 and A100 throughput lands on the predicted CPU-bound line within about 15–20%.
    - A typical GPU server has 16–32 cores per GPU, so coding agents run CPU-bound on GPU servers. That explains why DeepSeek built a separate sandbox cluster (DSec).
@@ -104,6 +105,31 @@ Steps/min. Figure: `poster/fig/policy_bars.png`.
 `agentsched/sim.py` is a discrete-event model: processor-sharing GPU with A(b) fitted to measurements, processor-sharing CPU, and a coupling term per deployment. It is calibrated from the measurements above.
 - It reproduces the M4 trend within about 30%, though it was calibrated before the batch scan.
 - It predicted the static-cap loss and the neutral M4 gate before we measured them.
+
+## 5. GH200 follow-up (DeltaAI, Nov 30)
+One GH200 (H100-class GPU, 96 GB HBM) plus the 72 Neoverse-V2 cores of its own Grace socket, under Slurm (`scripts/deltaai_job.sh`). vLLM 0.33 (site module), Qwen3.5-4B BF16. Harness on 4 cores, vLLM on up to 16, tools on 48 disjoint cores. Raw data in `results/gh200/`.
+- **Tool cost:** W = 4.31 CPU-s per tool call for the coding mix (A100's EPYC: 7.87). The tools grep and compile a node-local stdlib copy, because the site Python's lib dir also holds GBs of site-packages on a network filesystem (grep took 55 s there).
+- **GPU capacity:** 9,750 tok/s decode at batch 128 (A100: 5,048) and 24.4 steps/s, so **the GH200 needs ~105 sandbox cores per GPU**.
+- **Roofline check:** with 48 sandbox cores and 96 agents, measured 602–623 steps/min against a predicted CPU-bound limit of 668 (92%).
+- **Engine CPU (withdraws the A100 claim):**
+
+  | vLLM cores | 1 | 2 | 4 | 8 | 16 |
+  |---|---|---|---|---|---|
+  | coding tools, 96 agents (steps/min) | 602 | 621 | 615 | 613 | 623 |
+  | near-free tools (read/grep), 160 agents | 1,115 | – | 1,150 | – | 1,152 |
+
+  One Grace core serves ~19 requests/s, and the GPU saturates first. The A100's 2× (155 → 315 steps/min at only 2.6–5 req/s) most likely came from contention on cores 0–3 of the shared host, or from vLLM 0.29's heavier CPU path. It is no longer claimed.
+
+- **Scheduler replicate (tools share vLLM's 16 cores, 64 agents, 8-minute runs, 3 seeds):**
+
+  | policy | seed 0 | seed 1 | seed 2 | paired ratio to naive |
+  |---|---|---|---|---|
+  | naive | 217.5 | 211.3 | 187.2 | 1.00 |
+  | static cap | 154.2 | 126.5 | 118.0 | 0.65 (0.60–0.71) |
+  | joint | 222.0 | 222.8 | 195.2 | **1.04 (1.02–1.05)** |
+
+  Joint beats naive on every seed, but by less than the A100's single-run +13%. Joint's reported "step latency" is about half of naive's (8.4 s vs 18.7 s). That is **not** a real win: it leaves out the time agents spend parked by admission control. With 64 closed-loop agents, the true cycle time is 64 ÷ throughput, about 4% better. Only throughput is claimed.
+- **Roofline points:** the disjoint-core runs (64 agents on 48 cores: naive 523.5, joint 520.0 steps/min) and the engine sweep are plotted on the roofline as GH200.
 
 ## Limitations and next steps
 - Agents are synthetic: real tool processes and real inference, but synthetic token content and a fixed tool mix. **Next:** replay real SWE-bench or TraceLab traces.

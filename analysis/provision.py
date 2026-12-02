@@ -23,7 +23,11 @@ PLATFORMS = {  # label -> results subdir, prefill tok/s fallback
     "RTX 4090": "pc4090",
     "A5000": "a5000",
     "A100": "a100",
+    "GH200": "gh200",
 }
+
+# Single runs (not sweep summaries) that are also roofline points, per platform.
+EXTRA_RUNS = {"gh200": ["sweep/vllm_n*.json", "coloc/disjoint_*.json"]}
 
 
 def _load(path):
@@ -175,6 +179,14 @@ def sweep_points(res: str, sub: str) -> list[dict]:
             if c and x > 0:
                 pts.append({"cores": c, "x": x, "xw": xw if xw is not None else x, "policy": r["policy"],
                             "n": r["n_agents"], "sweep": os.path.basename(os.path.dirname(f))})
+    for g in EXTRA_RUNS.get(sub, []):
+        for run in glob.glob(f"{res}/{sub}/{g}"):
+            d = json.load(open(run))
+            if d["config"].get("mix", "coding") != "coding" or not tb:
+                continue
+            x, xw, _ = work_throughput(run, tb)
+            pts.append({"cores": ncpus(d["config"]["tool_cpus"]), "x": x, "xw": xw, "policy": d["config"]["policy"],
+                        "n": d["config"]["n_agents"], "sweep": "extra"})
     return pts
 
 
@@ -188,7 +200,7 @@ def roofline(res="results", out="figures"):
     from analysis.plots import INK, INK2, POLICY_COLOR, _save
 
     prov = {r["platform"]: r for r in json.load(open(f"{out}/provision.json"))}
-    marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^"}
+    marker = {"Apple M4": "o", "RTX 4090": "s", "A5000": "D", "A100": "^", "GH200": "v"}
     fig, ax = plt.subplots(figsize=(6.2, 6.6))
     ax.plot([0.01, 1, 100], [0.01, 1, 1], color=INK, lw=3)
     ax.annotate("CPU-bound", (0.011, 0.4), color=INK, fontsize=19, fontweight="bold")

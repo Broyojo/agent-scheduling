@@ -93,7 +93,9 @@ class ProcessPool:
         self.n, self.cpus = n, cpus
         here = os.path.dirname(os.path.abspath(__file__))
         self.vars = {
-            "PY": sysconfig.get_paths()["stdlib"],
+            # AGENTSCHED_STDLIB: a local stdlib copy, for hosts where the interpreter's lib dir
+            # also holds site-packages or sits on a network filesystem.
+            "PY": os.environ.get("AGENTSCHED_STDLIB") or sysconfig.get_paths()["stdlib"],
             "PYBIN": sys.executable,
             "WORK": os.path.join(here, "..", "sandbox", "work.py"),
         }

@@ -1,0 +1,215 @@
++ cd /projects/bfcv/dandrews2/mp3
++ module load python/vllm/0.33.0
++ '[' -z '' ']'
++ case "$-" in
++ __lmod_sh_dbg=x
++ '[' -n x ']'
++ set +x
+Shell debugging temporarily silenced: export LMOD_SH_DBG_ON=1 for Lmod's output
+vLLM 0.33.0 for DeltaAI (CUDA 13, Python 3.12)
+Includes: torch 2.14.0, transformers, flashinfer, ray 2.60.0, mpi4py (Cray
+          MPICH), openai client, jupyter, scipy
+
+Multi-node tensor parallel: one rank per GPU launched through srun, with a
+  tensor-parallel size that divides the model's attention-head count.
+    srun --nodes=2 --ntasks-per-node=4 python your_script.py
+  In code: LLM(..., distributed_executor_backend="external_launcher"), with
+  RANK, LOCAL_RANK, WORLD_SIZE, MASTER_ADDR and MASTER_PORT exported per rank.
+  Launch through srun, never from the bare sbatch script body: a batch-body
+  launch has no Slingshot network credentials.
+
+This module sets:
+  VLLM_ALLREDUCE_USE_SYMM_MEM=0 vLLM's symmetric-memory all-reduce deadlocks
+    multi-node tensor-parallel jobs silently (GPUs idle, no error, until the
+    time limit). It wins nothing here: GH200 quad boards have no NVSwitch
+    multicast, so vLLM disables the path single-node anyway.
+  GLOO_SOCKET_IFNAME=hsn0 node hostnames resolve to link-local IPv6, which
+    does not route between nodes, so gloo rendezvous times out without it.
+
+Single-request decode across nodes runs about 20% slower than the fabric's raw
+  speed, because the default nccl-ofi-plugin settings send small messages by
+  rendezvous. Keep them: without them NCCL collectives across nodes silently
+  return wrong results.
+
+Put the code that creates LLM() under `if __name__ == "__main__":`. vLLM
+  starts its engine processes with the spawn method in this environment, which
+  re-imports your script; without the guard, startup stops with "An attempt has
+  been made to start a new process before the current process has finished its
+  bootstrapping phase".
+
+Model and compile caches default to your home directory, which has a small
+  quota. Redirect them:
+    export HF_HOME=/work/nvme/<alloc>/<user>/hf
+    export VLLM_CACHE_ROOT=/work/nvme/<alloc>/<user>/vllm-cache
+    export FLASHINFER_WORKSPACE_BASE=/work/nvme/<alloc>/<user>/flashinfer
+  FlashInfer compiles its kernels on first use, about 4 minutes, then reuses
+them.
+
+This module sets CC and CXX to gcc-native and removes the default cudatoolkit's
+  headers from CPATH (FlashInfer needs both). To build MPI code against Cray
+  MPICH in this environment, use the cc and CC wrappers by name.
+
+For documentation and examples:
+  https://docs.ncsa.illinois.edu/systems/deltaai/
+
+Run setup-kernel prior to launching OOD job.
+
+Quick start (on a compute node):
+  module load python/vllm/0.33.0
+  conda activate base
+  python -c "import vllm; print(vllm.__version__)"
+
+CUDA Toolkit 13.2.2 loaded
+Includes GPUDirect Storage (GDS) libraries
+Requires NVIDIA driver 595+
+Using gcc-native/14 (default in Cray PE 25.09)
+Shell debugging restarted
++ unset __lmod_sh_dbg
++ return 0
++ export PYTHONPATH=/projects/bfcv/dandrews2/mp3/pydeps:/projects/bfcv/dandrews2/mp3
++ PYTHONPATH=/projects/bfcv/dandrews2/mp3/pydeps:/projects/bfcv/dandrews2/mp3
++ export HF_HOME=/work/hdd/bfcv/dandrews2/.hf HF_HUB_OFFLINE=1
++ HF_HOME=/work/hdd/bfcv/dandrews2/.hf
++ HF_HUB_OFFLINE=1
++ export TMPDIR=/work/hdd/bfcv/dandrews2/tmp
++ TMPDIR=/work/hdd/bfcv/dandrews2/tmp
++ MODEL=Qwen/Qwen3.5-4B
++ PORT=25361
++ unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY
++ export 'NO_PROXY=*' 'no_proxy=*'
++ NO_PROXY='*'
++ no_proxy='*'
++ env
++ grep -i proxy
+no_proxy=*
+NO_PROXY=*
++ LOCAL=/tmp/mp3_3705361
++ mkdir -p /tmp/mp3_3705361
+++ python3 -c 'import sysconfig; print(sysconfig.get_paths()['\''stdlib'\''])'
++ SRC=/sw/user/python/miniforge3-vllm-0.33.0/lib/python3.12
++ rsync -a --exclude site-packages --exclude __pycache__ /sw/user/python/miniforge3-vllm-0.33.0/lib/python3.12/ /tmp/mp3_3705361/stdlib/
++ export AGENTSCHED_STDLIB=/tmp/mp3_3705361/stdlib
++ AGENTSCHED_STDLIB=/tmp/mp3_3705361/stdlib
++ du -sh /tmp/mp3_3705361/stdlib
+26M	/tmp/mp3_3705361/stdlib
++ df -h /tmp/mp3_3705361
++ tail -1
+/dev/nvme0n1    3.5T   90G  3.5T   3% /tmp
++ MODE=coloc
++ OUT=results/gh200/coloc
++ mkdir -p results/gh200/coloc logs
+++ python3 -c 'import os; print('\'' '\''.join(map(str, sorted(os.sched_getaffinity(0)))))'
++ ALLOWED='216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287'
++ read -ra C
++ '[' 72 -ge 72 ']'
++ echo 'allowed 72 cores: 216..287'
+allowed 72 cores: 216..287
+++ join 216 217 218 219
+++ local IFS=,
+++ echo 216,217,218,219
++ HARN=216,217,218,219
+++ join 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262 263 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287
+++ local IFS=,
+++ echo 240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287
++ TOOLS=240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287
++ nvidia-smi --query-gpu=name,memory.total --format=csv
+name, memory.total [MiB]
+NVIDIA GH200 120GB, 97871 MiB
++ lscpu
++ grep -E 'Model name|NUMA node'
+Model name:                              Neoverse-V2
+NUMA node(s):                            36
+NUMA node0 CPU(s):                       0-71
+NUMA node1 CPU(s):                       72-143
+NUMA node2 CPU(s):                       144-215
+NUMA node3 CPU(s):                       216-287
+NUMA node4 CPU(s):                       
+NUMA node5 CPU(s):                       
+NUMA node6 CPU(s):                       
+NUMA node7 CPU(s):                       
+NUMA node8 CPU(s):                       
+NUMA node9 CPU(s):                       
+NUMA node10 CPU(s):                      
+NUMA node11 CPU(s):                      
+NUMA node12 CPU(s):                      
+NUMA node13 CPU(s):                      
+NUMA node14 CPU(s):                      
+NUMA node15 CPU(s):                      
+NUMA node16 CPU(s):                      
+NUMA node17 CPU(s):                      
+NUMA node18 CPU(s):                      
+NUMA node19 CPU(s):                      
+NUMA node20 CPU(s):                      
+NUMA node21 CPU(s):                      
+NUMA node22 CPU(s):                      
+NUMA node23 CPU(s):                      
+NUMA node24 CPU(s):                      
+NUMA node25 CPU(s):                      
+NUMA node26 CPU(s):                      
+NUMA node27 CPU(s):                      
+NUMA node28 CPU(s):                      
+NUMA node29 CPU(s):                      
+NUMA node30 CPU(s):                      
+NUMA node31 CPU(s):                      
+NUMA node32 CPU(s):                      
+NUMA node33 CPU(s):                      
+NUMA node34 CPU(s):                      
+NUMA node35 CPU(s):                      
++ R='taskset -c 216,217,218,219 python3 -m agentsched.run'
++ S='--server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120'
++ '[' coloc = sweep ']'
++ '[' coloc = light ']'
+++ join 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235
+++ local IFS=,
+++ echo 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235
++ V=220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235
++ start_vllm 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 n16
++ VPID=2595936
++ set +x
++ taskset -c 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 vllm serve Qwen/Qwen3.5-4B --host 127.0.0.1 --port 25361 --enable-prefix-caching --max-num-seqs 256 --gpu-memory-utilization 0.85 --max-model-len 16384
++ return 0
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 16 --policy naive --tool-cpus 240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287 --duration 120 --warmup 0 --out results/gh200/coloc/warm
+{"policy": "naive", "n_agents": 16, "tool_cpus": "240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287", "mix": "coding", "steps": 382, "steps_per_min": 191.0, "gen_tok_per_s": 742.5083333333333, "gpu_busy": 0.9550127038576951, "cpu_util": 6.841004184100418, "decode_tok_s_per_stream": 183.21814083624753, "tool_time_mean": {"grep": 0.09722920151843319, "read": 0.014485553320497275, "compile": 0.355978960649703, "test": 11.917236495380186, "build": 27.06523537511627}, "tool_wait_mean": 7.347777334690406e-06, "admit_wait_mean": 3.4901673091253685e-06, "step_latency_mean": 4.813405443955071, "prompt_tokens_mean": 4034.7958115183246}
++ for SEED in 0 1 2
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy naive --seed 0 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_naive_s0
+{"policy": "naive", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1305, "steps_per_min": 217.5, "gen_tok_per_s": 817.5638888888889, "gpu_busy": 1.0, "cpu_util": 8.143732590529247, "decode_tok_s_per_stream": 39.610028734711854, "tool_time_mean": {"read": 0.036031197531580496, "grep": 0.2829791078934582, "test": 32.11613797880208, "build": 77.58158243115297, "compile": 1.00340798157608}, "tool_wait_mean": 8.044097843754794e-06, "admit_wait_mean": 3.7217207638354137e-06, "step_latency_mean": 17.87605390403709, "prompt_tokens_mean": 4106.799233716475}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy static_cap --seed 0 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_static_cap_s0
+{"policy": "static_cap", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 925, "steps_per_min": 154.16666666666666, "gen_tok_per_s": 576.3333333333334, "gpu_busy": 0.6406702646293626, "cpu_util": 6.54066852367688, "decode_tok_s_per_stream": 161.9618266391087, "tool_time_mean": {"test": 11.779829584476925, "read": 0.014425629440287802, "build": 26.591751775396386, "grep": 0.09688835396304218, "compile": 0.35149776688301054}, "tool_wait_mean": 19.589654468577354, "admit_wait_mean": 3.162993722268053e-06, "step_latency_mean": 24.91712042791895, "prompt_tokens_mean": 4363.118918918919}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy joint --seed 0 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_joint_s0
+{"policy": "joint", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1332, "steps_per_min": 222.0, "gen_tok_per_s": 827.7472222222223, "gpu_busy": 0.7747523014278461, "cpu_util": 7.572841225626741, "decode_tok_s_per_stream": 166.0312590037766, "tool_time_mean": {"test": 11.779259900340447, "read": 0.01534387139609963, "grep": 0.09926932179354343, "compile": 0.35797233093507225, "build": 26.80427072892304}, "tool_wait_mean": 2.3240489481629134, "admit_wait_mean": 0.6670682757076256, "step_latency_mean": 8.361216253053549, "prompt_tokens_mean": 4071.9662162162163}
++ for SEED in 0 1 2
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy naive --seed 1 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_naive_s1
+{"policy": "naive", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1268, "steps_per_min": 211.33333333333334, "gen_tok_per_s": 778.0861111111111, "gpu_busy": 1.0, "cpu_util": 6.037604456824512, "decode_tok_s_per_stream": 40.23820859725768, "tool_time_mean": {"read": 0.03478188411006455, "grep": 0.29668560369180386, "build": 80.3689506947673, "test": 33.33086906853932, "compile": 1.0516809072625362}, "tool_wait_mean": 7.747627878473478e-06, "admit_wait_mean": 3.380068373640159e-06, "step_latency_mean": 18.016619663796465, "prompt_tokens_mean": 4146.203470031545}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy static_cap --seed 1 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_static_cap_s1
+{"policy": "static_cap", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 759, "steps_per_min": 126.5, "gen_tok_per_s": 482.2638888888889, "gpu_busy": 0.6409630213379084, "cpu_util": 3.9091794158553546, "decode_tok_s_per_stream": 180.8949254776889, "tool_time_mean": {"test": 11.748305198782823, "grep": 0.09860916872307457, "read": 0.014209488540600602, "compile": 0.3472299032257465, "build": 26.259935240875084}, "tool_wait_mean": 24.08896466162349, "admit_wait_mean": 3.118244980183358e-06, "step_latency_mean": 30.082115384398215, "prompt_tokens_mean": 4139.573122529644}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy joint --seed 1 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_joint_s1
+{"policy": "joint", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1337, "steps_per_min": 222.83333333333334, "gen_tok_per_s": 847.2305555555556, "gpu_busy": 0.8027078338872848, "cpu_util": 5.683031988873435, "decode_tok_s_per_stream": 167.79186658134347, "tool_time_mean": {"compile": 0.3543648547327458, "read": 0.015526391624975197, "test": 11.753278632641882, "grep": 0.09968503154800466, "build": 26.55733691717722}, "tool_wait_mean": 1.9294038894588006, "admit_wait_mean": 0.571734038109159, "step_latency_mean": 7.8720197502118605, "prompt_tokens_mean": 4118.194465220643}
++ for SEED in 0 1 2
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy naive --seed 2 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_naive_s2
+{"policy": "naive", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1123, "steps_per_min": 187.16666666666666, "gen_tok_per_s": 690.2722222222222, "gpu_busy": 1.0, "cpu_util": 6.022005571030641, "decode_tok_s_per_stream": 40.05460989655992, "tool_time_mean": {"compile": 1.091355319342322, "read": 0.03619157529135252, "test": 34.74639192852899, "grep": 0.2987275369739972, "build": 82.72809451304154}, "tool_wait_mean": 7.5482249588358116e-06, "admit_wait_mean": 3.5196193597567263e-06, "step_latency_mean": 20.09764487944205, "prompt_tokens_mean": 4018.024042742654}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy static_cap --seed 2 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_static_cap_s2
+{"policy": "static_cap", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 708, "steps_per_min": 118.0, "gen_tok_per_s": 449.7416666666667, "gpu_busy": 0.5256969904080809, "cpu_util": 3.8561891515994438, "decode_tok_s_per_stream": 163.88308461998326, "tool_time_mean": {"compile": 0.35359965671031246, "read": 0.014757285679311113, "test": 11.810671399957451, "grep": 0.0977063747455499, "build": 26.31582111612636}, "tool_wait_mean": 25.38421334317092, "admit_wait_mean": 3.177862703842295e-06, "step_latency_mean": 31.838804638761065, "prompt_tokens_mean": 4031.771186440678}
++ for P in naive static_cap joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy joint --seed 2 --tool-cpus 220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235 --out results/gh200/coloc/coloc_joint_s2
+{"policy": "joint", "n_agents": 64, "tool_cpus": "220,221,222,223,224,225,226,227,228,229,230,231,232,233,234,235", "mix": "coding", "steps": 1171, "steps_per_min": 195.16666666666666, "gen_tok_per_s": 735.3111111111111, "gpu_busy": 0.7633737841414081, "cpu_util": 5.582451253481894, "decode_tok_s_per_stream": 174.01160800222874, "tool_time_mean": {"test": 11.762596137109576, "grep": 0.09931703672951295, "compile": 0.354279188779848, "build": 26.55769312811026, "read": 0.015140232770978005}, "tool_wait_mean": 2.5707804957310487, "admit_wait_mean": 0.5297795845164633, "step_latency_mean": 9.004876748773839, "prompt_tokens_mean": 4003.7514944491886}
++ for P in naive joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy naive --tool-cpus 240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287 --out results/gh200/coloc/disjoint_naive_s0
+{"policy": "naive", "n_agents": 64, "tool_cpus": "240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287", "mix": "coding", "steps": 3141, "steps_per_min": 523.5, "gen_tok_per_s": 1983.05, "gpu_busy": 1.0, "cpu_util": 13.347632311977716, "decode_tok_s_per_stream": 76.73625937383666, "tool_time_mean": {"test": 12.158125393358814, "read": 0.015725656988130554, "compile": 0.388603535903733, "grep": 0.09780341134342554, "build": 27.872307793906465}, "tool_wait_mean": 8.77349688744173e-06, "admit_wait_mean": 3.583571822902876e-06, "step_latency_mean": 7.2919708868910895, "prompt_tokens_mean": 4081.871378541866}
++ for P in naive joint
++ taskset -c 216,217,218,219 python3 -m agentsched.run run --server http://127.0.0.1:25361 --backend vllm --model Qwen/Qwen3.5-4B --sandbox process --mix coding --gen-mean 200 --duration 480 --warmup 120 --n 64 --policy joint --tool-cpus 240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287 --out results/gh200/coloc/disjoint_joint_s0
+{"policy": "joint", "n_agents": 64, "tool_cpus": "240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287", "mix": "coding", "steps": 3120, "steps_per_min": 520.0, "gen_tok_per_s": 1953.9777777777779, "gpu_busy": 1.0, "cpu_util": 13.588022284122564, "decode_tok_s_per_stream": 78.55362390381805, "tool_time_mean": {"grep": 0.09824883540953114, "read": 0.015861294296033546, "compile": 0.39032061055622763, "build": 28.15500829996864, "test": 12.218286506782949}, "tool_wait_mean": 0.030192262943959436, "admit_wait_mean": 3.61767567646427e-06, "step_latency_mean": 7.404909710474731, "prompt_tokens_mean": 4058.376282051282}
++ stop_vllm
++ pkill -TERM -P 2595936
++ kill 2595936
++ wait 2595936
++ sleep 10
++ echo JOB_DONE
+JOB_DONE
